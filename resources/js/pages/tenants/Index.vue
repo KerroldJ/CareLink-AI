@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
-    ArrowRightLeft,
     Building2,
     CheckCircle2,
     GraduationCap,
@@ -13,12 +12,12 @@ import {
     Search,
     ShieldCheck,
     Trash2,
-    Users,
     X,
 } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,7 +46,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { update as updateActiveTenant } from '@/routes/active-tenant';
+import { getInitials } from '@/composables/useInitials';
 import {
     destroy as destroyTenant,
     index as tenantsIndex,
@@ -83,11 +82,6 @@ type Props = {
 };
 
 const props = defineProps<Props>();
-const page = usePage();
-
-const currentTenantId = computed(
-    () => page.props.tenancy?.currentTenant?.id ?? null,
-);
 
 const search = ref(props.filters.search);
 const status = ref(props.filters.status || 'all');
@@ -122,6 +116,7 @@ function resetFilters(): void {
 // Create / Edit Dialog state
 const isFormDialogOpen = ref(false);
 const editingTenant = ref<TenantRecord | null>(null);
+const codeTouched = ref(false);
 const slugTouched = ref(false);
 
 const tenantForm = useForm({
@@ -142,17 +137,44 @@ function slugify(value: string): string {
         .replace(/^-+|-+$/g, '');
 }
 
+function generateCodePreview(name: string): string {
+    const words = name
+        .trim()
+        .split(/[^a-zA-Z0-9]+/)
+        .filter(Boolean);
+
+    if (words.length === 0) {
+        return '';
+    }
+
+    const ignored = new Set(['carelink', 'school', 'campus', 'the', 'of']);
+    const meaningful = words.filter((word) => !ignored.has(word.toLowerCase()));
+    const firstWord = (meaningful[0] ?? words[0])
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 8);
+
+    return firstWord ? `CL-${firstWord}` : '';
+}
+
 watch(
     () => tenantForm.name,
     (newName) => {
-        if (!editingTenant.value && !slugTouched.value) {
-            tenantForm.slug = slugify(newName);
+        if (!editingTenant.value) {
+            if (!codeTouched.value) {
+                tenantForm.code = generateCodePreview(newName);
+            }
+
+            if (!slugTouched.value) {
+                tenantForm.slug = slugify(newName);
+            }
         }
     },
 );
 
 function openCreateDialog(): void {
     editingTenant.value = null;
+    codeTouched.value = false;
     slugTouched.value = false;
     tenantForm.clearErrors();
     tenantForm.defaults({
@@ -170,6 +192,7 @@ function openCreateDialog(): void {
 
 function openEditDialog(tenant: TenantRecord): void {
     editingTenant.value = tenant;
+    codeTouched.value = true;
     slugTouched.value = true;
     tenantForm.clearErrors();
     tenantForm.defaults({
@@ -235,14 +258,6 @@ function confirmDelete(): void {
             deletingTenant.value = null;
         },
     });
-}
-
-function switchToCampus(tenantId: number): void {
-    router.put(
-        updateActiveTenant().url,
-        { tenant_id: tenantId },
-        { preserveScroll: true },
-    );
 }
 </script>
 
@@ -387,8 +402,8 @@ function switchToCampus(tenantId: number): void {
                             Campus Directory
                         </CardTitle>
                         <CardDescription>
-                            Inspect each campus tenant, view its member counts,
-                            or switch context to manage its users.
+                            Inspect each school campus, view its assigned
+                            principal, or manage campus details.
                         </CardDescription>
                     </div>
                 </div>
@@ -479,7 +494,9 @@ function switchToCampus(tenantId: number): void {
                             >
                                 <th class="px-5 py-3.5">School Campus</th>
                                 <th class="px-5 py-3.5">Contact</th>
-                                <th class="px-5 py-3.5">Campus Members</th>
+                                <th class="px-5 py-3.5">
+                                    Campus Head / Principal
+                                </th>
                                 <th class="px-5 py-3.5">Status</th>
                                 <th class="px-5 py-3.5 text-right">Actions</th>
                             </tr>
@@ -511,15 +528,6 @@ function switchToCampus(tenantId: number): void {
                                                     class="font-mono text-[11px]"
                                                 >
                                                     {{ tenant.code }}
-                                                </Badge>
-                                                <Badge
-                                                    v-if="
-                                                        currentTenantId ===
-                                                        tenant.id
-                                                    "
-                                                    class="bg-primary/15 text-primary hover:bg-primary/15"
-                                                >
-                                                    Active View
                                                 </Badge>
                                             </div>
                                             <span
@@ -570,21 +578,57 @@ function switchToCampus(tenantId: number): void {
                                 </td>
 
                                 <td class="px-5 py-4 align-top">
-                                    <div class="flex flex-wrap gap-1.5">
+                                    <div
+                                        v-if="tenant.principals.length > 0"
+                                        class="flex flex-col gap-2"
+                                    >
                                         <Link
+                                            v-for="principal in tenant.principals"
+                                            :key="principal.id"
                                             :href="
                                                 usersIndex({
                                                     query: {
                                                         tenant_id: tenant.id,
+                                                        role: 'principal',
                                                     },
                                                 })
                                             "
-                                            class="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+                                            class="group flex items-center gap-2.5"
                                         >
-                                            <ShieldCheck class="size-3" />
-                                            {{ tenant.principals_count }}
-                                            Principals
+                                            <Avatar class="size-7 rounded-lg">
+                                                <AvatarFallback
+                                                    class="rounded-lg bg-sky-500/12 text-[11px] font-semibold text-sky-700 dark:text-sky-300"
+                                                >
+                                                    {{
+                                                        getInitials(
+                                                            principal.name,
+                                                        )
+                                                    }}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div
+                                                class="flex min-w-0 flex-col leading-tight"
+                                            >
+                                                <span
+                                                    class="truncate text-sm font-medium text-foreground group-hover:text-primary"
+                                                >
+                                                    {{ principal.name }}
+                                                </span>
+                                                <span
+                                                    class="truncate text-xs text-muted-foreground"
+                                                >
+                                                    {{ principal.email }}
+                                                </span>
+                                            </div>
                                         </Link>
+                                    </div>
+                                    <div
+                                        v-else
+                                        class="flex flex-col gap-1 text-xs"
+                                    >
+                                        <span class="text-muted-foreground/75">
+                                            Unassigned
+                                        </span>
                                         <Link
                                             :href="
                                                 usersIndex({
@@ -593,25 +637,9 @@ function switchToCampus(tenantId: number): void {
                                                     },
                                                 })
                                             "
-                                            class="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
+                                            class="w-fit font-medium text-primary hover:underline"
                                         >
-                                            <Users class="size-3" />
-                                            {{ tenant.counselors_count }}
-                                            Counselors
-                                        </Link>
-                                        <Link
-                                            :href="
-                                                usersIndex({
-                                                    query: {
-                                                        tenant_id: tenant.id,
-                                                    },
-                                                })
-                                            "
-                                            class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
-                                        >
-                                            <GraduationCap class="size-3" />
-                                            {{ tenant.students_count }}
-                                            Students
+                                            Assign principal
                                         </Link>
                                     </div>
                                 </td>
@@ -636,20 +664,6 @@ function switchToCampus(tenantId: number): void {
                                     <div
                                         class="inline-flex items-center justify-end gap-1"
                                     >
-                                        <Button
-                                            v-if="
-                                                tenant.is_active &&
-                                                currentTenantId !== tenant.id
-                                            "
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            class="h-8 gap-1.5 text-xs text-primary"
-                                            @click="switchToCampus(tenant.id)"
-                                        >
-                                            <ArrowRightLeft class="size-3.5" />
-                                            Scope
-                                        </Button>
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -729,7 +743,7 @@ function switchToCampus(tenantId: number): void {
 
         <!-- Create / Edit School Campus Dialog -->
         <Dialog v-model:open="isFormDialogOpen">
-            <DialogContent class="sm:max-w-lg">
+            <DialogContent class="sm:max-w-lg" @open-auto-focus.prevent>
                 <DialogHeader>
                     <DialogTitle>
                         {{
@@ -752,7 +766,12 @@ function switchToCampus(tenantId: number): void {
                     @submit.prevent="submitTenantForm"
                 >
                     <div class="grid gap-2">
-                        <Label for="tenant-name">Campus name</Label>
+                        <Label for="tenant-name">
+                            Campus name
+                            <span class="font-normal text-destructive"
+                                >(required)</span
+                            >
+                        </Label>
                         <Input
                             id="tenant-name"
                             v-model="tenantForm.name"
@@ -765,20 +784,31 @@ function switchToCampus(tenantId: number): void {
 
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div class="grid gap-2">
-                            <Label for="tenant-code">Campus code</Label>
+                            <Label for="tenant-code">
+                                Campus code
+                                <span class="font-normal text-destructive"
+                                    >(required)</span
+                                >
+                            </Label>
                             <Input
                                 id="tenant-code"
                                 v-model="tenantForm.code"
                                 required
                                 placeholder="e.g., CL-NORTH"
-                                class="uppercase"
+                                class="font-mono uppercase"
                                 :aria-invalid="Boolean(tenantForm.errors.code)"
+                                @input="codeTouched = true"
                             />
                             <InputError :message="tenantForm.errors.code" />
                         </div>
 
                         <div class="grid gap-2">
-                            <Label for="tenant-slug">Campus slug</Label>
+                            <Label for="tenant-slug">
+                                Campus slug
+                                <span class="font-normal text-destructive"
+                                    >(required)</span
+                                >
+                            </Label>
                             <Input
                                 id="tenant-slug"
                                 v-model="tenantForm.slug"

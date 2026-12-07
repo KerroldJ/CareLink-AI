@@ -41,6 +41,7 @@ test('admin can view school campuses with member counts and filters', function (
         ->has('tenants.data', 1)
         ->where('tenants.data.0.id', $northCampus->id)
         ->where('tenants.data.0.principals_count', 1)
+        ->where('tenants.data.0.principals.0.name', $principal->name)
         ->where('tenants.data.0.students_count', 1)
         ->where('stats.total', 2)
         ->where('stats.active', 1)
@@ -112,6 +113,31 @@ test('admin cannot delete a school campus that still has assigned users', functi
 
     $response->assertSessionHasErrors('tenant')->assertRedirect(route('tenants.index'));
     $this->assertModelExists($campus);
+});
+
+test('creating a school campus auto-generates a unique campus code when omitted', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::Admin->value);
+
+    $this->actingAs($admin)->post(route('tenants.store'), [
+        'name' => 'CareLink North High Campus',
+        'code' => '',
+        'slug' => '',
+        'is_active' => true,
+    ])->assertSessionHasNoErrors()->assertRedirect(route('tenants.index'));
+
+    $this->actingAs($admin)->post(route('tenants.store'), [
+        'name' => 'North Annex Campus',
+        'code' => '',
+        'slug' => '',
+        'is_active' => true,
+    ])->assertSessionHasNoErrors()->assertRedirect(route('tenants.index'));
+
+    $first = Tenant::query()->where('name', 'CareLink North High Campus')->first();
+    $second = Tenant::query()->where('name', 'North Annex Campus')->first();
+
+    expect($first?->code)->toBe('CL-NORTH');
+    expect($second?->code)->toBe('CL-NORTH-2');
 });
 
 test('creating a school campus validates required and unique fields', function () {

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -24,7 +25,11 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $name
  * @property string $email
  * @property string|null $student_id_number
+ * @property string|null $employee_id
+ * @property int|null $grade_level_id
+ * @property int|null $section_id
  * @property string|null $grade_level
+ * @property string|null $section
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -35,7 +40,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  * @property-read Tenant|null $tenant
  */
-#[Fillable(['tenant_id', 'name', 'email', 'student_id_number', 'grade_level', 'password'])]
+#[Fillable(['tenant_id', 'name', 'email', 'student_id_number', 'employee_id', 'grade_level_id', 'section_id', 'grade_level', 'section', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -54,6 +59,26 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The grade level record assigned to this student.
+     *
+     * @return BelongsTo<GradeLevel, $this>
+     */
+    public function gradeLevelRecord(): BelongsTo
+    {
+        return $this->belongsTo(GradeLevel::class, 'grade_level_id');
+    }
+
+    /**
+     * The section record assigned to this student.
+     *
+     * @return BelongsTo<Section, $this>
+     */
+    public function sectionRecord(): BelongsTo
+    {
+        return $this->belongsTo(Section::class, 'section_id');
     }
 
     /**
@@ -141,7 +166,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             $nested
                 ->whereRaw('LOWER(name) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(email) LIKE ?', [$like])
-                ->orWhereRaw('LOWER(COALESCE(student_id_number, \'\')) LIKE ?', [$like]);
+                ->orWhereRaw('LOWER(COALESCE(student_id_number, \'\')) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(employee_id, \'\')) LIKE ?', [$like]);
         });
     }
 

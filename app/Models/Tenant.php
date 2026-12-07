@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Spatie\Multitenancy\Models\Tenant as BaseTenant;
 
 /**
@@ -39,6 +40,35 @@ class Tenant extends BaseTenant
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Generate a unique uppercase school campus code from the campus name.
+     */
+    public static function generateUniqueCode(string $name): string
+    {
+        $words = preg_split('/[^a-zA-Z0-9]+/', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        $filteredWords = array_values(array_filter(
+            $words,
+            static fn (string $word): bool => ! in_array(strtolower($word), ['carelink', 'school', 'campus', 'the', 'of'], true),
+        ));
+
+        $sourceWords = $filteredWords !== [] ? $filteredWords : $words;
+
+        $token = strtoupper(Str::ascii($sourceWords[0] ?? 'CAMPUS'));
+        $token = substr(preg_replace('/[^A-Z0-9]/', '', $token) ?: 'CAMPUS', 0, 8);
+
+        $baseCode = "CL-{$token}";
+        $candidate = $baseCode;
+        $suffix = 2;
+
+        while (static::query()->where('code', $candidate)->exists()) {
+            $candidate = "{$baseCode}-{$suffix}";
+            $suffix++;
+        }
+
+        return $candidate;
     }
 
     /**
@@ -98,6 +128,26 @@ class Tenant extends BaseTenant
             'roles',
             fn (Builder $query): Builder => $query->where('name', UserRole::Student->value),
         );
+    }
+
+    /**
+     * Grade levels configured for this school campus.
+     *
+     * @return HasMany<GradeLevel, $this>
+     */
+    public function gradeLevels(): HasMany
+    {
+        return $this->hasMany(GradeLevel::class);
+    }
+
+    /**
+     * Sections configured for this school campus.
+     *
+     * @return HasMany<Section, $this>
+     */
+    public function sections(): HasMany
+    {
+        return $this->hasMany(Section::class);
     }
 
     /**

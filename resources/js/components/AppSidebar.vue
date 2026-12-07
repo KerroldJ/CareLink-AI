@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, LayoutGrid, Users } from '@lucide/vue';
+import { Building2, Layers, LayoutGrid, Users } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
-import CampusSwitcher from '@/components/CampusSwitcher.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
 import {
@@ -16,6 +15,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { index as tenantsIndex } from '@/routes/tenants';
 import { index as usersIndex } from '@/routes/users';
 import type { NavItem } from '@/types';
@@ -43,6 +43,14 @@ const mainNavItems = computed<NavItem[]>(() => {
         });
     }
 
+    if (permissions.value.includes('academics.view')) {
+        items.push({
+            title: 'Grades & Sections',
+            href: gradeLevelsIndex(),
+            icon: Layers,
+        });
+    }
+
     if (permissions.value.includes('users.view')) {
         items.push({
             title: 'Users',
@@ -56,8 +64,8 @@ const mainNavItems = computed<NavItem[]>(() => {
 </script>
 
 <template>
-    <Sidebar collapsible="icon" variant="inset">
-        <SidebarHeader class="gap-3">
+    <Sidebar collapsible="icon" variant="sidebar">
+        <SidebarHeader>
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
@@ -67,8 +75,6 @@ const mainNavItems = computed<NavItem[]>(() => {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
-
-            <CampusSwitcher />
         </SidebarHeader>
 
         <SidebarContent>

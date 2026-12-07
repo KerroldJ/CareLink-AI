@@ -26,6 +26,8 @@ class UpdateTenantRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        /** @var Tenant|null $tenant */
+        $tenant = $this->route('tenant');
         $name = trim((string) $this->input('name', ''));
         $rawSlug = trim((string) $this->input('slug', ''));
         $rawCode = strtoupper(trim((string) $this->input('code', '')));
@@ -33,7 +35,7 @@ class UpdateTenantRequest extends FormRequest
 
         $this->merge([
             'name' => $name,
-            'code' => $rawCode,
+            'code' => $rawCode !== '' ? $rawCode : ($tenant instanceof Tenant ? $tenant->code : ''),
             'slug' => Str::slug($rawSlug !== '' ? $rawSlug : $name),
             'address' => trim((string) $this->input('address', '')) ?: null,
             'contact_email' => $rawEmail !== '' ? strtolower($rawEmail) : null,

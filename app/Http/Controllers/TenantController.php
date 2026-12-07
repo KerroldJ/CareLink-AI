@@ -28,6 +28,11 @@ class TenantController extends Controller
         $status = (string) $request->string('status', 'all');
 
         $tenants = Tenant::query()
+            ->with([
+                'principals' => fn ($query) => $query
+                    ->select('id', 'tenant_id', 'name', 'email')
+                    ->orderBy('name'),
+            ])
             ->withCount(['users', 'principals', 'counselors', 'students'])
             ->search($search)
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
@@ -48,6 +53,14 @@ class TenantController extends Controller
                 'principals_count' => (int) $tenant->principals_count,
                 'counselors_count' => (int) $tenant->counselors_count,
                 'students_count' => (int) $tenant->students_count,
+                'principals' => $tenant->principals
+                    ->map(fn (User $principal): array => [
+                        'id' => $principal->id,
+                        'name' => $principal->name,
+                        'email' => $principal->email,
+                    ])
+                    ->values()
+                    ->all(),
                 'created_at' => $tenant->created_at?->toISOString(),
             ]);
 

@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\GradeLevel;
+use App\Models\Section;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -16,6 +18,8 @@ test('admin can list, create, update, and delete campus users across tenants', f
 
     $campusA = Tenant::factory()->create(['name' => 'North Campus']);
     $campusB = Tenant::factory()->create(['name' => 'South Campus']);
+    $gradeB = GradeLevel::factory()->forTenant($campusB)->create(['name' => 'Grade 11']);
+    $sectionB = Section::factory()->forGradeLevel($gradeB)->create(['name' => 'STEM-A']);
 
     $createResponse = $this->actingAs($admin)
         ->from(route('users.index'))
@@ -24,6 +28,7 @@ test('admin can list, create, update, and delete campus users across tenants', f
             'email' => 'Elena.Cruz@North.edu',
             'role' => UserRole::Principal->value,
             'tenant_id' => $campusA->id,
+            'employee_id' => 'EMP-2026-001',
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
@@ -33,6 +38,7 @@ test('admin can list, create, update, and delete campus users across tenants', f
     $createdPrincipal = User::query()->where('email', 'elena.cruz@north.edu')->first();
     expect($createdPrincipal)->not->toBeNull();
     expect($createdPrincipal->tenant_id)->toBe($campusA->id);
+    expect($createdPrincipal->employee_id)->toBe('EMP-2026-001');
     expect($createdPrincipal->hasVerifiedEmail())->toBeTrue();
     expect($createdPrincipal->hasRole(UserRole::Principal->value))->toBeTrue();
 
@@ -44,7 +50,8 @@ test('admin can list, create, update, and delete campus users across tenants', f
             'role' => UserRole::Student->value,
             'tenant_id' => $campusB->id,
             'student_id_number' => '2026-0091',
-            'grade_level' => 'Grade 11 - STEM',
+            'grade_level_id' => $gradeB->id,
+            'section_id' => $sectionB->id,
             'password' => '',
             'password_confirmation' => '',
         ]);
@@ -54,8 +61,12 @@ test('admin can list, create, update, and delete campus users across tenants', f
     $createdPrincipal->refresh();
     expect($createdPrincipal->name)->toBe('Elena Cruz-Reyes');
     expect($createdPrincipal->tenant_id)->toBe($campusB->id);
+    expect($createdPrincipal->employee_id)->toBeNull();
     expect($createdPrincipal->student_id_number)->toBe('2026-0091');
-    expect($createdPrincipal->grade_level)->toBe('Grade 11 - STEM');
+    expect($createdPrincipal->grade_level_id)->toBe($gradeB->id);
+    expect($createdPrincipal->section_id)->toBe($sectionB->id);
+    expect($createdPrincipal->grade_level)->toBe('Grade 11');
+    expect($createdPrincipal->section)->toBe('STEM-A');
     expect($createdPrincipal->hasRole(UserRole::Student->value))->toBeTrue();
 
     $deleteResponse = $this->actingAs($admin)
@@ -77,6 +88,9 @@ test('admin creating a campus-scoped user requires a school campus', function ()
             'email' => 'nocampus@school.edu',
             'role' => UserRole::Student->value,
             'tenant_id' => null,
+            'student_id_number' => '2026-0001',
+            'grade_level_id' => null,
+            'section_id' => null,
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
@@ -84,6 +98,74 @@ test('admin creating a campus-scoped user requires a school campus', function ()
     $response->assertSessionHasErrors('tenant_id');
     expect(User::query()->where('email', 'nocampus@school.edu')->exists())->toBeFalse();
 });
+
+test('creating a student requires student id, valid campus grade, and matching section', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::Admin->value);
+
+    $campusA = Tenant::factory()->create();
+    $campusB = Tenant::factory()->create();
+    $gradeB = GradeLevel::factory()->forTenant($campusB)->create(['name' => 'Grade 10']);
+    $sectionB = Section::factory()->forGradeLevel($gradeB)->create(['name' => 'Rizal']);
+
+    $missingResponse = $this->actingAs($admin)
+        ->from(route('users.index'))
+        ->post(route('users.store'), [
+            'name' => 'Missing Info Student',
+            'email' => 'missing.student@school.edu',
+            'role' => UserRole::Student->value,
+            'tenant_id' => $campusA->id,
+            'student_id_number' => '',
+            'grade_level_id' => '',
+            'section_id' => '',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+    $missingResponse->assertSessionHasErrors(['student_id_number', 'grade_level_id', 'section_id']);
+
+    // Cross-campus grade and section must be rejected
+    $crossCampusResponse = $this->actingAs($admin)
+        ->from(route('users.index'))
+        ->post(route('users.store'), [
+            'name' => 'Wrong Campus Grade Student',
+            'email' => 'wrong.campus@school.edu',
+            'role' => UserRole::Student->value,
+            'tenant_id' => $campusA->id,
+            'student_id_number' => '2026-7777',
+            'grade_level_id' => $gradeB->id,
+            'section_id' => $sectionB->id,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+    $crossCampusResponse->assertSessionHasErrors(['grade_level_id', 'section_id']);
+    expect(User::query()->where('email', 'wrong.campus@school.edu')->exists())->toBeFalse();
+});
+
+test('creating a principal or guidance counselor requires an employee id', function (string $role) {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::Admin->value);
+    $campus = Tenant::factory()->create();
+
+    $response = $this->actingAs($admin)
+        ->from(route('users.index'))
+        ->post(route('users.store'), [
+            'name' => 'Missing Employee ID Staff',
+            'email' => "missing.{$role}@school.edu",
+            'role' => $role,
+            'tenant_id' => $campus->id,
+            'employee_id' => '',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+    $response->assertSessionHasErrors('employee_id');
+    expect(User::query()->where('email', "missing.{$role}@school.edu")->exists())->toBeFalse();
+})->with([
+    'principal' => UserRole::Principal->value,
+    'counselor' => UserRole::Counselor->value,
+]);
 
 test('admin cannot delete their own account from user management', function () {
     $admin = User::factory()->create();
@@ -125,6 +207,8 @@ test('principal only sees users belonging to their own school campus', function 
 test('principal creates students locked to their own campus even if another tenant_id is submitted', function () {
     $campusA = Tenant::factory()->create();
     $campusB = Tenant::factory()->create();
+    $gradeA = GradeLevel::factory()->forTenant($campusA)->create(['name' => 'Grade 10']);
+    $sectionA = Section::factory()->forGradeLevel($gradeA)->create(['name' => 'Narra']);
 
     $principalA = User::factory()->forTenant($campusA)->create();
     $principalA->assignRole(UserRole::Principal->value);
@@ -137,7 +221,8 @@ test('principal creates students locked to their own campus even if another tena
             'role' => UserRole::Student->value,
             'tenant_id' => $campusB->id,
             'student_id_number' => '2026-1001',
-            'grade_level' => 'Grade 10 - Narra',
+            'grade_level_id' => $gradeA->id,
+            'section_id' => $sectionA->id,
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
@@ -147,6 +232,10 @@ test('principal creates students locked to their own campus even if another tena
     $student = User::query()->where('email', 'student.a@campus.edu')->first();
     expect($student)->not->toBeNull();
     expect($student->tenant_id)->toBe($campusA->id);
+    expect($student->grade_level_id)->toBe($gradeA->id);
+    expect($student->section_id)->toBe($sectionA->id);
+    expect($student->grade_level)->toBe('Grade 10');
+    expect($student->section)->toBe('Narra');
     expect($student->hasRole(UserRole::Student->value))->toBeTrue();
 });
 
@@ -162,6 +251,7 @@ test('principal cannot assign admin or principal roles', function (string $disal
             'email' => 'elevated@campus.edu',
             'role' => $disallowedRole,
             'tenant_id' => $campus->id,
+            'employee_id' => 'EMP-999',
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
@@ -213,6 +303,7 @@ test('principal cannot update or delete another principal in their own campus', 
             'name' => 'Demoted Principal',
             'email' => $principalTwo->email,
             'role' => UserRole::Counselor->value,
+            'employee_id' => 'EMP-002',
         ])
         ->assertForbidden();
 

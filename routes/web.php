@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ActiveTenantController;
+use App\Http\Controllers\GradeLevelController;
+use App\Http\Controllers\SectionController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +25,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('tenants', TenantController::class)
         ->only(['index', 'store', 'update', 'destroy']);
+
+    Route::resource('grade-levels', GradeLevelController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
+
+    Route::resource('sections', SectionController::class)
+        ->only(['store', 'update', 'destroy']);
 
     Route::resource('users', UserController::class)
         ->only(['index', 'store', 'update', 'destroy']);

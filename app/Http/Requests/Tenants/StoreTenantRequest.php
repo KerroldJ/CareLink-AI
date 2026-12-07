@@ -30,7 +30,7 @@ class StoreTenantRequest extends FormRequest
 
         $this->merge([
             'name' => $name,
-            'code' => $rawCode,
+            'code' => $rawCode !== '' ? $rawCode : ($name !== '' ? Tenant::generateUniqueCode($name) : ''),
             'slug' => Str::slug($rawSlug !== '' ? $rawSlug : $name),
             'address' => trim((string) $this->input('address', '')) ?: null,
             'contact_email' => $rawEmail !== '' ? strtolower($rawEmail) : null,

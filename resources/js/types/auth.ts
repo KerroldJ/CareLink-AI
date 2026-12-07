@@ -6,6 +6,12 @@ export type TenantSummary = {
     is_active?: boolean;
 };
 
+export type TenantPrincipalSummary = {
+    id: number;
+    name: string;
+    email: string;
+};
+
 export type TenantRecord = {
     id: number;
     name: string;
@@ -19,6 +25,7 @@ export type TenantRecord = {
     principals_count: number;
     counselors_count: number;
     students_count: number;
+    principals: TenantPrincipalSummary[];
     created_at: string | null;
 };
 
@@ -28,6 +35,37 @@ export type RoleOption = {
     campus_scoped: boolean;
 };
 
+export type SectionOption = {
+    id: number;
+    name: string;
+};
+
+export type GradeLevelOption = {
+    id: number;
+    tenant_id: number;
+    name: string;
+    sections: SectionOption[];
+};
+
+export type SectionRecord = {
+    id: number;
+    tenant_id: number;
+    grade_level_id: number;
+    name: string;
+    students_count: number;
+};
+
+export type GradeLevelRecord = {
+    id: number;
+    tenant_id: number;
+    tenant: TenantSummary;
+    name: string;
+    sort_order: number;
+    sections_count: number;
+    students_count: number;
+    sections: SectionRecord[];
+};
+
 export type ManagedUser = {
     id: number;
     tenant_id: number | null;
@@ -35,7 +73,11 @@ export type ManagedUser = {
     name: string;
     email: string;
     student_id_number: string | null;
+    employee_id: string | null;
+    grade_level_id: number | null;
+    section_id: number | null;
     grade_level: string | null;
+    section: string | null;
     role: string | null;
     role_label: string;
     email_verified_at: string | null;
@@ -76,7 +118,9 @@ export type User = {
     name: string;
     email: string;
     student_id_number?: string | null;
+    employee_id?: string | null;
     grade_level?: string | null;
+    section?: string | null;
     avatar?: string;
     roles?: string[];
     permissions?: string[];

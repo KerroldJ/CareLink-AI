@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\UserRole;
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
+use App\Models\GradeLevel;
+use App\Models\Section;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -74,7 +76,11 @@ class UserController extends Controller
                     'name' => $managedUser->name,
                     'email' => $managedUser->email,
                     'student_id_number' => $managedUser->student_id_number,
+                    'employee_id' => $managedUser->employee_id,
+                    'grade_level_id' => $managedUser->grade_level_id,
+                    'section_id' => $managedUser->section_id,
                     'grade_level' => $managedUser->grade_level,
+                    'section' => $managedUser->section,
                     'role' => $primaryRole,
                     'role_label' => $roleEnum?->label() ?? 'Unassigned',
                     'email_verified_at' => $managedUser->email_verified_at?->toISOString(),
@@ -104,6 +110,27 @@ class UserController extends Controller
                 ]]
                 : []);
 
+        $gradeLevels = GradeLevel::query()
+            ->visibleTo($actor)
+            ->with(['sections:id,grade_level_id,name'])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'tenant_id', 'name', 'sort_order'])
+            ->map(fn (GradeLevel $gradeLevel): array => [
+                'id' => $gradeLevel->id,
+                'tenant_id' => $gradeLevel->tenant_id,
+                'name' => $gradeLevel->name,
+                'sections' => $gradeLevel->sections
+                    ->map(fn (Section $section): array => [
+                        'id' => $section->id,
+                        'name' => $section->name,
+                    ])
+                    ->values()
+                    ->all(),
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('users/Index', [
             'users' => $users,
             'filters' => [
@@ -124,6 +151,7 @@ class UserController extends Controller
                 ? UserRole::options()
                 : UserRole::options([UserRole::Principal, UserRole::Counselor, UserRole::Student]),
             'campuses' => $campuses,
+            'gradeLevels' => $gradeLevels,
             'canSelectCampus' => $isAdmin,
         ]);
     }
@@ -135,13 +163,24 @@ class UserController extends Controller
     {
         $validated = $request->validated();
 
-        $user = DB::transaction(function () use ($validated): User {
+        $gradeLevel = ! empty($validated['grade_level_id'])
+            ? GradeLevel::query()->find((int) $validated['grade_level_id'])
+            : null;
+        $section = ! empty($validated['section_id'])
+            ? Section::query()->find((int) $validated['section_id'])
+            : null;
+
+        $user = DB::transaction(function () use ($validated, $gradeLevel, $section): User {
             $user = User::query()->create([
                 'tenant_id' => $validated['tenant_id'] ?? null,
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'student_id_number' => $validated['student_id_number'] ?? null,
-                'grade_level' => $validated['grade_level'] ?? null,
+                'employee_id' => $validated['employee_id'] ?? null,
+                'grade_level_id' => $gradeLevel?->getKey(),
+                'section_id' => $section?->getKey(),
+                'grade_level' => $gradeLevel?->name,
+                'section' => $section?->name,
                 'password' => $validated['password'],
             ]);
 
@@ -166,13 +205,24 @@ class UserController extends Controller
     {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($user, $validated): void {
+        $gradeLevel = ! empty($validated['grade_level_id'])
+            ? GradeLevel::query()->find((int) $validated['grade_level_id'])
+            : null;
+        $section = ! empty($validated['section_id'])
+            ? Section::query()->find((int) $validated['section_id'])
+            : null;
+
+        DB::transaction(function () use ($user, $validated, $gradeLevel, $section): void {
             $attributes = [
                 'tenant_id' => $validated['tenant_id'] ?? null,
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'student_id_number' => $validated['student_id_number'] ?? null,
-                'grade_level' => $validated['grade_level'] ?? null,
+                'employee_id' => $validated['employee_id'] ?? null,
+                'grade_level_id' => $gradeLevel?->getKey(),
+                'section_id' => $section?->getKey(),
+                'grade_level' => $gradeLevel?->name,
+                'section' => $section?->name,
             ];
 
             if (! empty($validated['password'])) {

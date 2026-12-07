@@ -26,6 +26,10 @@ class RoleAndPermissionSeeder extends Seeder
             'users.create',
             'users.update',
             'users.delete',
+            'academics.view',
+            'academics.create',
+            'academics.update',
+            'academics.delete',
         ];
 
         foreach ($permissions as $permissionName) {
@@ -42,6 +46,10 @@ class RoleAndPermissionSeeder extends Seeder
                 'users.create',
                 'users.update',
                 'users.delete',
+                'academics.view',
+                'academics.create',
+                'academics.update',
+                'academics.delete',
             ],
             UserRole::Counselor->value => [],
             UserRole::Student->value => [],
