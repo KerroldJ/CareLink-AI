@@ -12,11 +12,7 @@ class SectionPolicy
      */
     public function create(User $actor): bool
     {
-        if (! $actor->can('academics.create')) {
-            return false;
-        }
-
-        return $actor->isAdmin() || $actor->tenant_id !== null;
+        return $this->canManageCampusAcademics($actor, 'academics.create');
     }
 
     /**
@@ -24,15 +20,8 @@ class SectionPolicy
      */
     public function update(User $actor, Section $section): bool
     {
-        if (! $actor->can('academics.update')) {
-            return false;
-        }
-
-        if ($actor->isAdmin()) {
-            return true;
-        }
-
-        return $actor->tenant_id !== null && $section->tenant_id === $actor->tenant_id;
+        return $this->canManageCampusAcademics($actor, 'academics.update')
+            && $section->tenant_id === $actor->tenant_id;
     }
 
     /**
@@ -40,14 +29,17 @@ class SectionPolicy
      */
     public function delete(User $actor, Section $section): bool
     {
-        if (! $actor->can('academics.delete')) {
-            return false;
-        }
+        return $this->canManageCampusAcademics($actor, 'academics.delete')
+            && $section->tenant_id === $actor->tenant_id;
+    }
 
-        if ($actor->isAdmin()) {
-            return true;
-        }
-
-        return $actor->tenant_id !== null && $section->tenant_id === $actor->tenant_id;
+    /**
+     * Determine whether the actor is a campus principal or guidance counselor with the given permission.
+     */
+    private function canManageCampusAcademics(User $actor, string $permission): bool
+    {
+        return ($actor->isPrincipal() || $actor->isCounselor())
+            && $actor->tenant_id !== null
+            && $actor->can($permission);
     }
 }

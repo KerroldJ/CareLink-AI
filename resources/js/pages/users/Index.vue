@@ -46,6 +46,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { getInitials } from '@/composables/useInitials';
 import { index as gradeLevelsIndex } from '@/routes/grade-levels';
@@ -99,6 +107,15 @@ const page = usePage();
 
 const authUser = computed(() => page.props.auth.user);
 const currentTenant = computed(() => page.props.tenancy?.currentTenant ?? null);
+const canManageAcademics = computed(() => {
+    const roles = authUser.value?.roles ?? [];
+    const permissions = authUser.value?.permissions ?? [];
+
+    return (
+        (roles.includes('principal') || roles.includes('counselor')) &&
+        permissions.includes('academics.view')
+    );
+});
 
 const search = ref(props.filters.search);
 const roleFilter = ref(props.filters.role || 'all');
@@ -856,29 +873,35 @@ function confirmDelete(): void {
             </CardContent>
         </Card>
 
-        <!-- Create / Edit User Dialog -->
-        <Dialog v-model:open="isFormDialogOpen">
-            <DialogContent
-                class="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+        <!-- Create / Edit User Drawer -->
+        <Sheet v-model:open="isFormDialogOpen">
+            <SheetContent
+                side="right"
+                class="flex h-full w-full flex-col gap-0 p-0 sm:max-w-xl"
                 @open-auto-focus.prevent
             >
-                <DialogHeader>
-                    <DialogTitle>
+                <SheetHeader
+                    class="border-b border-border/70 px-6 py-5 pr-12"
+                >
+                    <SheetTitle>
                         {{ editingUser ? 'Edit User Account' : 'Add New User' }}
-                    </DialogTitle>
-                    <DialogDescription>
+                    </SheetTitle>
+                    <SheetDescription>
                         {{
                             editingUser
                                 ? 'Update account role, school campus assignment, or profile details.'
                                 : 'Choose a role and school campus, then fill in the account details below.'
                         }}
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
                 <form
-                    class="flex flex-col gap-5 pt-1"
+                    class="flex min-h-0 flex-1 flex-col"
                     @submit.prevent="submitUserForm"
                 >
+                    <div
+                        class="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5"
+                    >
                     <!-- Section 1: Role & Campus -->
                     <div class="flex flex-col gap-3.5">
                         <p
@@ -1128,6 +1151,7 @@ function confirmDelete(): void {
                                 >
                                     No grade levels yet for this campus.
                                     <Link
+                                        v-if="canManageAcademics"
                                         :href="
                                             gradeLevelsIndex({
                                                 query: {
@@ -1140,6 +1164,10 @@ function confirmDelete(): void {
                                     >
                                         Manage Grades &amp; Sections
                                     </Link>
+                                    <span v-else>
+                                        Ask the campus principal or guidance
+                                        counselor to configure them.
+                                    </span>
                                 </p>
                                 <InputError
                                     :message="userForm.errors.grade_level_id"
@@ -1197,6 +1225,7 @@ function confirmDelete(): void {
                                 >
                                     No sections yet under this grade level.
                                     <Link
+                                        v-if="canManageAcademics"
                                         :href="
                                             gradeLevelsIndex({
                                                 query: {
@@ -1209,6 +1238,10 @@ function confirmDelete(): void {
                                     >
                                         Add sections
                                     </Link>
+                                    <span v-else>
+                                        Ask the campus principal or guidance
+                                        counselor to add them.
+                                    </span>
                                 </p>
                                 <InputError
                                     :message="userForm.errors.section_id"
@@ -1304,7 +1337,11 @@ function confirmDelete(): void {
                         </div>
                     </div>
 
-                    <DialogFooter class="gap-2 border-t border-border/70 pt-4">
+                    </div>
+
+                    <SheetFooter
+                        class="mt-0 flex-row items-center justify-end gap-2 border-t border-border/70 bg-muted/20 px-6 py-4"
+                    >
                         <Button
                             type="button"
                             variant="outline"
@@ -1316,10 +1353,10 @@ function confirmDelete(): void {
                             <Spinner v-if="userForm.processing" />
                             {{ editingUser ? 'Save changes' : 'Create user' }}
                         </Button>
-                    </DialogFooter>
+                    </SheetFooter>
                 </form>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
 
         <!-- Delete Confirmation Dialog -->
         <Dialog v-model:open="isDeleteDialogOpen">

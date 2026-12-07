@@ -18,11 +18,16 @@ class UpdateGradeLevelRequest extends FormRequest
         /** @var GradeLevel|null $gradeLevel */
         $gradeLevel = $this->route('grade_level');
 
-        if ($actor === null || $gradeLevel === null || ! $actor->can('academics.update')) {
+        if (
+            $actor === null
+            || $gradeLevel === null
+            || ! ($actor->isPrincipal() || $actor->isCounselor())
+            || ! $actor->can('academics.update')
+        ) {
             return false;
         }
 
-        if (! $actor->isAdmin() && ($actor->tenant_id === null || $gradeLevel->tenant_id !== $actor->tenant_id)) {
+        if ($actor->tenant_id === null || $gradeLevel->tenant_id !== $actor->tenant_id) {
             abort(404);
         }
 

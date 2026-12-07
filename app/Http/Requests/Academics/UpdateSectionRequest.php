@@ -18,11 +18,16 @@ class UpdateSectionRequest extends FormRequest
         /** @var Section|null $section */
         $section = $this->route('section');
 
-        if ($actor === null || $section === null || ! $actor->can('academics.update')) {
+        if (
+            $actor === null
+            || $section === null
+            || ! ($actor->isPrincipal() || $actor->isCounselor())
+            || ! $actor->can('academics.update')
+        ) {
             return false;
         }
 
-        if (! $actor->isAdmin() && ($actor->tenant_id === null || $section->tenant_id !== $actor->tenant_id)) {
+        if ($actor->tenant_id === null || $section->tenant_id !== $actor->tenant_id) {
             abort(404);
         }
 

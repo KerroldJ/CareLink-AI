@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActiveTenantController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GradeLevelController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\TenantController;
@@ -18,7 +19,7 @@ Route::get('/', function (): RedirectResponse {
 })->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::put('active-tenant', [ActiveTenantController::class, 'update'])
         ->name('active-tenant.update');

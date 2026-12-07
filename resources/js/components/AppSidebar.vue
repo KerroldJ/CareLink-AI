@@ -18,48 +18,76 @@ import { dashboard } from '@/routes';
 import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { index as tenantsIndex } from '@/routes/tenants';
 import { index as usersIndex } from '@/routes/users';
-import type { NavItem } from '@/types';
+import type { NavGroup } from '@/types';
 
 const page = usePage();
 
+const roles = computed<string[]>(() => page.props.auth.user?.roles ?? []);
 const permissions = computed<string[]>(
     () => page.props.auth.user?.permissions ?? [],
 );
 
-const mainNavItems = computed<NavItem[]>(() => {
-    const items: NavItem[] = [
+const canViewAcademics = computed(
+    () =>
+        (roles.value.includes('principal') ||
+            roles.value.includes('counselor')) &&
+        permissions.value.includes('academics.view'),
+);
+
+const navGroups = computed<NavGroup[]>(() => {
+    const groups: NavGroup[] = [
         {
-            title: 'Dashboard',
-            href: dashboard(),
-            icon: LayoutGrid,
+            label: 'Overview',
+            items: [
+                {
+                    title: 'Dashboard',
+                    href: dashboard(),
+                    icon: LayoutGrid,
+                },
+            ],
         },
     ];
 
     if (permissions.value.includes('tenants.view')) {
-        items.push({
-            title: 'School Campuses',
-            href: tenantsIndex(),
-            icon: Building2,
+        groups.push({
+            label: 'Campus Management',
+            items: [
+                {
+                    title: 'School Campuses',
+                    href: tenantsIndex(),
+                    icon: Building2,
+                },
+            ],
         });
     }
 
-    if (permissions.value.includes('academics.view')) {
-        items.push({
-            title: 'Grades & Sections',
-            href: gradeLevelsIndex(),
-            icon: Layers,
+    if (canViewAcademics.value) {
+        groups.push({
+            label: 'Academic Management',
+            items: [
+                {
+                    title: 'Grades & Sections',
+                    href: gradeLevelsIndex(),
+                    icon: Layers,
+                },
+            ],
         });
     }
 
     if (permissions.value.includes('users.view')) {
-        items.push({
-            title: 'Users',
-            href: usersIndex(),
-            icon: Users,
+        groups.push({
+            label: 'User Management',
+            items: [
+                {
+                    title: 'Users',
+                    href: usersIndex(),
+                    icon: Users,
+                },
+            ],
         });
     }
 
-    return items;
+    return groups;
 });
 </script>
 
@@ -78,7 +106,7 @@ const mainNavItems = computed<NavItem[]>(() => {
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" />
+            <NavMain :groups="navGroups" />
         </SidebarContent>
 
         <SidebarFooter>

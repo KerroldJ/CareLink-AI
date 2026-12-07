@@ -41,11 +41,8 @@ class StoreSectionRequest extends FormRequest
         $actor = $this->user();
         $gradeLevelId = $this->input('grade_level_id');
 
-        $gradeLevelExists = Rule::exists(GradeLevel::class, 'id');
-
-        if ($actor !== null && ! $actor->isAdmin()) {
-            $gradeLevelExists->where('tenant_id', $actor->tenant_id);
-        }
+        $gradeLevelExists = Rule::exists(GradeLevel::class, 'id')
+            ->where('tenant_id', $actor?->tenant_id);
 
         return [
             'grade_level_id' => ['required', 'integer', $gradeLevelExists],

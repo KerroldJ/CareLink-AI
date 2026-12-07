@@ -6,7 +6,6 @@ use App\Http\Requests\Academics\StoreGradeLevelRequest;
 use App\Http\Requests\Academics\UpdateGradeLevelRequest;
 use App\Models\GradeLevel;
 use App\Models\Section;
-use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +18,7 @@ use Inertia\Response;
 class GradeLevelController extends Controller
 {
     /**
-     * Display the campus-scoped or global Grades & Sections management page.
+     * Display the campus-scoped Grades & Sections management page.
      */
     public function index(Request $request): Response
     {
@@ -27,26 +26,11 @@ class GradeLevelController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
-        $isAdmin = $actor->isAdmin();
 
         $search = trim((string) $request->string('search'));
-        $rawTenantFilter = trim((string) $request->string('tenant_id', ''));
-
-        $effectiveTenantId = null;
-
-        if ($isAdmin) {
-            if ($rawTenantFilter !== '' && $rawTenantFilter !== 'all' && is_numeric($rawTenantFilter)) {
-                $effectiveTenantId = (int) $rawTenantFilter;
-            }
-        } else {
-            $effectiveTenantId = $actor->tenant_id;
-        }
+        $effectiveTenantId = $actor->tenant_id;
 
         $baseScope = GradeLevel::query()->visibleTo($actor);
-
-        if ($isAdmin && $effectiveTenantId !== null) {
-            $baseScope->where('tenant_id', $effectiveTenantId);
-        }
 
         $gradeLevels = (clone $baseScope)
             ->with([
@@ -84,31 +68,16 @@ class GradeLevelController extends Controller
             ->values()
             ->all();
 
-        $campuses = $isAdmin
-            ? Tenant::query()
-                ->orderBy('name')
-                ->get(['id', 'name', 'code', 'is_active'])
-                ->map(fn (Tenant $tenant): array => [
-                    'id' => $tenant->id,
-                    'name' => $tenant->name,
-                    'code' => $tenant->code,
-                    'is_active' => $tenant->is_active,
-                ])
-                ->all()
-            : ($actor->tenant !== null
-                ? [[
-                    'id' => $actor->tenant->id,
-                    'name' => $actor->tenant->name,
-                    'code' => $actor->tenant->code,
-                    'is_active' => $actor->tenant->is_active,
-                ]]
-                : []);
+        $campuses = $actor->tenant !== null
+            ? [[
+                'id' => $actor->tenant->id,
+                'name' => $actor->tenant->name,
+                'code' => $actor->tenant->code,
+                'is_active' => $actor->tenant->is_active,
+            ]]
+            : [];
 
         $sectionBase = Section::query()->visibleTo($actor);
-
-        if ($isAdmin && $effectiveTenantId !== null) {
-            $sectionBase->where('tenant_id', $effectiveTenantId);
-        }
 
         return Inertia::render('academics/Index', [
             'gradeLevels' => $gradeLevels,
@@ -121,12 +90,11 @@ class GradeLevelController extends Controller
                 'sections' => $sectionBase->count(),
                 'students' => User::query()
                     ->visibleTo($actor)
-                    ->when($isAdmin && $effectiveTenantId !== null, fn ($q) => $q->where('tenant_id', $effectiveTenantId))
                     ->whereNotNull('grade_level_id')
                     ->count(),
             ],
             'campuses' => $campuses,
-            'canSelectCampus' => $isAdmin,
+            'canSelectCampus' => false,
         ]);
     }
 
@@ -176,11 +144,11 @@ class GradeLevelController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        if (! $actor->can('academics.delete')) {
+        if (! ($actor->isPrincipal() || $actor->isCounselor()) || ! $actor->can('academics.delete')) {
             abort(403);
         }
 
-        if (! $actor->isAdmin() && ($actor->tenant_id === null || $gradeLevel->tenant_id !== $actor->tenant_id)) {
+        if ($actor->tenant_id === null || $gradeLevel->tenant_id !== $actor->tenant_id) {
             abort(404);
         }
 

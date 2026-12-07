@@ -19,22 +19,15 @@ class StoreGradeLevelRequest extends FormRequest
     }
 
     /**
-     * Lock campus ownership for principals and normalize inputs.
+     * Lock campus ownership to the acting user's campus and normalize inputs.
      */
     protected function prepareForValidation(): void
     {
         $actor = $this->user();
-        $rawTenantId = $this->input('tenant_id');
-        $tenantId = $rawTenantId === '' || $rawTenantId === null ? null : (int) $rawTenantId;
-
-        if ($actor !== null && ! $actor->isAdmin()) {
-            $tenantId = $actor->tenant_id;
-        }
-
         $rawSortOrder = $this->input('sort_order');
 
         $this->merge([
-            'tenant_id' => $tenantId,
+            'tenant_id' => $actor?->tenant_id,
             'name' => trim((string) $this->input('name', '')),
             'sort_order' => is_numeric($rawSortOrder) ? (int) $rawSortOrder : 0,
         ]);

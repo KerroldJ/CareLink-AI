@@ -40,7 +40,16 @@ class RoleAndPermissionSeeder extends Seeder
         }
 
         $rolePermissions = [
-            UserRole::Admin->value => $permissions,
+            UserRole::Admin->value => [
+                'tenants.view',
+                'tenants.create',
+                'tenants.update',
+                'tenants.delete',
+                'users.view',
+                'users.create',
+                'users.update',
+                'users.delete',
+            ],
             UserRole::Principal->value => [
                 'users.view',
                 'users.create',
@@ -51,7 +60,12 @@ class RoleAndPermissionSeeder extends Seeder
                 'academics.update',
                 'academics.delete',
             ],
-            UserRole::Counselor->value => [],
+            UserRole::Counselor->value => [
+                'academics.view',
+                'academics.create',
+                'academics.update',
+                'academics.delete',
+            ],
             UserRole::Student->value => [],
         ];
 

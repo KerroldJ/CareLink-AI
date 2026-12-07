@@ -12,14 +12,20 @@ beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
 });
 
-test('admin can create, rename, and delete grade levels and sections per campus', function () {
-    $admin = User::factory()->create();
-    $admin->assignRole(UserRole::Admin->value);
-
+test('principal and guidance counselor can create, rename, and delete grade levels and sections within their campus', function (string $role) {
     $campusA = Tenant::factory()->create(['name' => 'North Campus']);
     $campusB = Tenant::factory()->create(['name' => 'South Campus']);
 
-    $this->actingAs($admin)
+    $actor = User::factory()->forTenant($campusA)->create();
+    $actor->assignRole($role);
+
+    // Same grade name already exists in another campus and should not conflict
+    GradeLevel::factory()->forTenant($campusB)->create([
+        'name' => 'Grade 10',
+        'sort_order' => 10,
+    ]);
+
+    $this->actingAs($actor)
         ->from(route('grade-levels.index'))
         ->post(route('grade-levels.store'), [
             'tenant_id' => $campusA->id,
@@ -29,16 +35,6 @@ test('admin can create, rename, and delete grade levels and sections per campus'
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('grade-levels.index'));
 
-    // Same grade name is allowed in a different school campus
-    $this->actingAs($admin)
-        ->from(route('grade-levels.index'))
-        ->post(route('grade-levels.store'), [
-            'tenant_id' => $campusB->id,
-            'name' => 'Grade 10',
-            'sort_order' => 10,
-        ])
-        ->assertSessionHasNoErrors();
-
     $gradeA = GradeLevel::query()
         ->where('tenant_id', $campusA->id)
         ->where('name', 'Grade 10')
@@ -47,7 +43,7 @@ test('admin can create, rename, and delete grade levels and sections per campus'
     expect($gradeA)->not->toBeNull();
 
     // Duplicate grade name inside the same campus is rejected
-    $this->actingAs($admin)
+    $this->actingAs($actor)
         ->from(route('grade-levels.index'))
         ->post(route('grade-levels.store'), [
             'tenant_id' => $campusA->id,
@@ -57,7 +53,7 @@ test('admin can create, rename, and delete grade levels and sections per campus'
         ->assertSessionHasErrors('name');
 
     // Add a section under Grade 10
-    $this->actingAs($admin)
+    $this->actingAs($actor)
         ->from(route('grade-levels.index'))
         ->post(route('sections.store'), [
             'grade_level_id' => $gradeA->id,
@@ -74,42 +70,46 @@ test('admin can create, rename, and delete grade levels and sections per campus'
     expect($section->tenant_id)->toBe($campusA->id);
 
     // Rename grade & section and verify index response
-    $this->actingAs($admin)
+    $this->actingAs($actor)
         ->put(route('grade-levels.update', $gradeA), [
             'name' => 'Grade 10 - JHS',
             'sort_order' => 10,
         ])
         ->assertSessionHasNoErrors();
 
-    $this->actingAs($admin)
+    $this->actingAs($actor)
         ->put(route('sections.update', $section), [
             'name' => 'Molave',
         ])
         ->assertSessionHasNoErrors();
 
-    $this->actingAs($admin)
-        ->get(route('grade-levels.index', ['tenant_id' => $campusA->id]))
+    $this->actingAs($actor)
+        ->get(route('grade-levels.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('academics/Index')
+            ->where('canSelectCampus', false)
             ->has('gradeLevels', 1)
             ->where('gradeLevels.0.name', 'Grade 10 - JHS')
             ->where('gradeLevels.0.sections.0.name', 'Molave'),
         );
 
     // Delete empty section and grade level
-    $this->actingAs($admin)->delete(route('sections.destroy', $section))->assertSessionHasNoErrors();
+    $this->actingAs($actor)->delete(route('sections.destroy', $section))->assertSessionHasNoErrors();
     $this->assertModelMissing($section);
 
-    $this->actingAs($admin)->delete(route('grade-levels.destroy', $gradeA))->assertSessionHasNoErrors();
+    $this->actingAs($actor)->delete(route('grade-levels.destroy', $gradeA))->assertSessionHasNoErrors();
     $this->assertModelMissing($gradeA);
-});
+})->with([
+    'principal' => UserRole::Principal->value,
+    'guidance counselor' => UserRole::Counselor->value,
+]);
 
 test('renaming a grade level or section syncs assigned student labels and prevents deleting assigned ones', function () {
-    $admin = User::factory()->create();
-    $admin->assignRole(UserRole::Admin->value);
-
     $campus = Tenant::factory()->create();
+    $counselor = User::factory()->forTenant($campus)->create();
+    $counselor->assignRole(UserRole::Counselor->value);
+
     $grade = GradeLevel::factory()->forTenant($campus)->create(['name' => 'Grade 11']);
     $section = Section::factory()->forGradeLevel($grade)->create(['name' => 'STEM-A']);
 
@@ -121,12 +121,12 @@ test('renaming a grade level or section syncs assigned student labels and preven
     ]);
     $student->assignRole(UserRole::Student->value);
 
-    $this->actingAs($admin)->put(route('grade-levels.update', $grade), [
+    $this->actingAs($counselor)->put(route('grade-levels.update', $grade), [
         'name' => 'Grade 11 Senior',
         'sort_order' => 11,
     ])->assertSessionHasNoErrors();
 
-    $this->actingAs($admin)->put(route('sections.update', $section), [
+    $this->actingAs($counselor)->put(route('sections.update', $section), [
         'name' => 'STEM-Alpha',
     ])->assertSessionHasNoErrors();
 
@@ -134,32 +134,32 @@ test('renaming a grade level or section syncs assigned student labels and preven
     expect($student->grade_level)->toBe('Grade 11 Senior');
     expect($student->section)->toBe('STEM-Alpha');
 
-    $this->actingAs($admin)
+    $this->actingAs($counselor)
         ->from(route('grade-levels.index'))
         ->delete(route('sections.destroy', $section))
         ->assertSessionHasErrors('section');
     $this->assertModelExists($section);
 
-    $this->actingAs($admin)
+    $this->actingAs($counselor)
         ->from(route('grade-levels.index'))
         ->delete(route('grade-levels.destroy', $grade))
         ->assertSessionHasErrors('grade_level');
     $this->assertModelExists($grade);
 });
 
-test('principal manages grades and sections strictly within their own school campus', function () {
+test('principal and guidance counselor manage grades and sections strictly within their own school campus', function (string $role) {
     $campusA = Tenant::factory()->create();
     $campusB = Tenant::factory()->create();
 
-    $principalA = User::factory()->forTenant($campusA)->create();
-    $principalA->assignRole(UserRole::Principal->value);
+    $actorA = User::factory()->forTenant($campusA)->create();
+    $actorA->assignRole($role);
 
     $gradeA = GradeLevel::factory()->forTenant($campusA)->create(['name' => 'Grade 8']);
     $gradeB = GradeLevel::factory()->forTenant($campusB)->create(['name' => 'Grade 9']);
     $sectionB = Section::factory()->forGradeLevel($gradeB)->create(['name' => 'Rizal']);
 
-    // Principal only sees own campus grades
-    $this->actingAs($principalA)
+    // Actor only sees own campus grades
+    $this->actingAs($actorA)
         ->get(route('grade-levels.index', ['tenant_id' => $campusB->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -168,8 +168,8 @@ test('principal manages grades and sections strictly within their own school cam
             ->where('gradeLevels.0.id', $gradeA->id),
         );
 
-    // Creating a grade locks tenant_id to principal's campus even if another tenant_id is passed
-    $this->actingAs($principalA)
+    // Creating a grade locks tenant_id to actor's campus even if another tenant_id is passed
+    $this->actingAs($actorA)
         ->post(route('grade-levels.store'), [
             'tenant_id' => $campusB->id,
             'name' => 'Grade 7',
@@ -180,8 +180,8 @@ test('principal manages grades and sections strictly within their own school cam
     $createdGrade = GradeLevel::query()->where('name', 'Grade 7')->first();
     expect($createdGrade?->tenant_id)->toBe($campusA->id);
 
-    // Principal cannot create section under another campus's grade
-    $this->actingAs($principalA)
+    // Actor cannot create section under another campus's grade
+    $this->actingAs($actorA)
         ->from(route('grade-levels.index'))
         ->post(route('sections.store'), [
             'grade_level_id' => $gradeB->id,
@@ -190,34 +190,47 @@ test('principal manages grades and sections strictly within their own school cam
         ->assertSessionHasErrors('grade_level_id');
 
     // Cross-campus update/delete probes return 404
-    $this->actingAs($principalA)
+    $this->actingAs($actorA)
         ->put(route('grade-levels.update', $gradeB), [
             'name' => 'Tampered',
             'sort_order' => 1,
         ])
         ->assertNotFound();
 
-    $this->actingAs($principalA)
+    $this->actingAs($actorA)
         ->delete(route('grade-levels.destroy', $gradeB))
         ->assertNotFound();
 
-    $this->actingAs($principalA)
+    $this->actingAs($actorA)
         ->put(route('sections.update', $sectionB), [
             'name' => 'Tampered Section',
         ])
         ->assertNotFound();
 
-    $this->actingAs($principalA)
+    $this->actingAs($actorA)
         ->delete(route('sections.destroy', $sectionB))
         ->assertNotFound();
-});
+})->with([
+    'principal' => UserRole::Principal->value,
+    'guidance counselor' => UserRole::Counselor->value,
+]);
 
-test('counselors and students cannot access grade and section management', function (string $role) {
+test('admins and students cannot access grade and section management', function (string $role, bool $campusScoped) {
     $campus = Tenant::factory()->create();
     $grade = GradeLevel::factory()->forTenant($campus)->create();
+    $section = Section::factory()->forGradeLevel($grade)->create();
 
-    $user = User::factory()->forTenant($campus)->create();
+    $user = $campusScoped
+        ? User::factory()->forTenant($campus)->create()
+        : User::factory()->create();
     $user->assignRole($role);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('auth.user.permissions', fn ($permissions) => ! collect($permissions)->contains('academics.view')),
+        );
 
     $this->actingAs($user)->get(route('grade-levels.index'))->assertForbidden();
 
@@ -226,11 +239,24 @@ test('counselors and students cannot access grade and section management', funct
         'name' => 'Denied Grade',
     ])->assertForbidden();
 
+    $this->actingAs($user)->put(route('grade-levels.update', $grade), [
+        'name' => 'Denied Update',
+        'sort_order' => 1,
+    ])->assertForbidden();
+
+    $this->actingAs($user)->delete(route('grade-levels.destroy', $grade))->assertForbidden();
+
     $this->actingAs($user)->post(route('sections.store'), [
         'grade_level_id' => $grade->id,
         'name' => 'Denied Section',
     ])->assertForbidden();
+
+    $this->actingAs($user)->put(route('sections.update', $section), [
+        'name' => 'Denied Section Update',
+    ])->assertForbidden();
+
+    $this->actingAs($user)->delete(route('sections.destroy', $section))->assertForbidden();
 })->with([
-    'counselor' => UserRole::Counselor->value,
-    'student' => UserRole::Student->value,
+    'admin' => [UserRole::Admin->value, false],
+    'student' => [UserRole::Student->value, true],
 ]);

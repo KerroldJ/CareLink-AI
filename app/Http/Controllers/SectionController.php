@@ -72,11 +72,11 @@ class SectionController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        if (! $actor->can('academics.delete')) {
+        if (! ($actor->isPrincipal() || $actor->isCounselor()) || ! $actor->can('academics.delete')) {
             abort(403);
         }
 
-        if (! $actor->isAdmin() && ($actor->tenant_id === null || $section->tenant_id !== $actor->tenant_id)) {
+        if ($actor->tenant_id === null || $section->tenant_id !== $actor->tenant_id) {
             abort(404);
         }
 
