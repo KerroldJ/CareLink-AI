@@ -3,6 +3,7 @@ import type { UrlMethodPair } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { usePasskeyVerify } from '@laravel/passkeys/vue';
 import { KeyRound } from '@lucide/vue';
+import { onMounted, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -20,6 +21,12 @@ type Props = {
 
 const props = defineProps<Props>();
 
+const isMounted = ref(false);
+
+onMounted(() => {
+    isMounted.value = true;
+});
+
 const { verify, isLoading, error, isSupported } = usePasskeyVerify({
     ...(props.routes
         ? {
@@ -36,17 +43,17 @@ const { verify, isLoading, error, isSupported } = usePasskeyVerify({
 </script>
 
 <template>
-    <div v-if="isSupported">
+    <div v-if="isMounted && isSupported">
         <div class="grid gap-2">
             <Button
                 type="button"
                 variant="outline"
-                class="w-full"
+                class="h-10 w-full"
                 @click="verify"
                 :disabled="isLoading"
             >
                 <Spinner v-if="isLoading" />
-                <KeyRound v-else class="h-4 w-4" />
+                <KeyRound v-else class="size-4" />
                 {{
                     isLoading
                         ? (props.loadingLabel ?? 'Authenticating...')
@@ -59,12 +66,12 @@ const { verify, isLoading, error, isSupported } = usePasskeyVerify({
             </div>
         </div>
 
-        <div class="relative my-6">
+        <div class="relative my-5">
             <div class="absolute inset-0 flex items-center">
                 <Separator class="w-full" />
             </div>
             <div class="relative flex justify-center text-xs uppercase">
-                <span class="bg-background px-2 text-muted-foreground">
+                <span class="bg-card px-2.5 text-muted-foreground">
                     {{ props.separator ?? 'Or continue with email' }}
                 </span>
             </div>

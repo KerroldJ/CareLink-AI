@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,11 +36,60 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $isAdmin = false;
+
+        if ($user !== null) {
+            $user->loadMissing(['tenant:id,name,code,slug,is_active', 'roles:id,name']);
+            $isAdmin = $user->isAdmin();
+        }
+
+        $currentTenant = Tenant::current();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user !== null
+                    ? [
+                        ...$user->toArray(),
+                        'tenant' => $user->tenant !== null
+                            ? [
+                                'id' => $user->tenant->id,
+                                'name' => $user->tenant->name,
+                                'code' => $user->tenant->code,
+                                'slug' => $user->tenant->slug,
+                                'is_active' => $user->tenant->is_active,
+                            ]
+                            : null,
+                        'roles' => $user->getRoleNames()->values()->all(),
+                        'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
+                    ]
+                    : null,
+            ],
+            'tenancy' => [
+                'currentTenant' => $currentTenant !== null
+                    ? [
+                        'id' => $currentTenant->id,
+                        'name' => $currentTenant->name,
+                        'code' => $currentTenant->code,
+                        'slug' => $currentTenant->slug,
+                        'is_active' => $currentTenant->is_active,
+                    ]
+                    : null,
+                'canSwitchTenant' => $isAdmin,
+                'campuses' => $isAdmin
+                    ? Tenant::query()
+                        ->active()
+                        ->orderBy('name')
+                        ->get(['id', 'name', 'code'])
+                        ->map(fn (Tenant $tenant): array => [
+                            'id' => $tenant->id,
+                            'name' => $tenant->name,
+                            'code' => $tenant->code,
+                        ])
+                        ->all()
+                    : [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

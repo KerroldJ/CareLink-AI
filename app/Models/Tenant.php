@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\UserRole;
+use Database\Factories\TenantFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Spatie\Multitenancy\Models\Tenant as BaseTenant;
+
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $code
+ * @property string $slug
+ * @property string|null $address
+ * @property string|null $contact_email
+ * @property string|null $contact_phone
+ * @property bool $is_active
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+#[Fillable(['name', 'code', 'slug', 'address', 'contact_email', 'contact_phone', 'is_active'])]
+class Tenant extends BaseTenant
+{
+    /** @use HasFactory<TenantFactory> */
+    use HasFactory;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
+
+    /**
+     * Return the active database name for single-database multi-tenancy.
+     */
+    public function getDatabaseName(): string
+    {
+        $defaultConnection = (string) config('database.default');
+
+        return (string) config("database.connections.{$defaultConnection}.database", '');
+    }
+
+    /**
+     * All users assigned to this school campus.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    /**
+     * Principals assigned to this school campus.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function principals(): HasMany
+    {
+        return $this->users()->whereHas(
+            'roles',
+            fn (Builder $query): Builder => $query->where('name', UserRole::Principal->value),
+        );
+    }
+
+    /**
+     * Guidance counselors assigned to this school campus.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function counselors(): HasMany
+    {
+        return $this->users()->whereHas(
+            'roles',
+            fn (Builder $query): Builder => $query->where('name', UserRole::Counselor->value),
+        );
+    }
+
+    /**
+     * Students enrolled in this school campus.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function students(): HasMany
+    {
+        return $this->users()->whereHas(
+            'roles',
+            fn (Builder $query): Builder => $query->where('name', UserRole::Student->value),
+        );
+    }
+
+    /**
+     * Scope query to active school campuses only.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * Scope query by search term across campus name, code, slug, address, or email.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeSearch(Builder $query, ?string $term): Builder
+    {
+        $search = trim((string) $term);
+
+        if ($search === '') {
+            return $query;
+        }
+
+        $like = '%'.strtolower($search).'%';
+
+        return $query->where(function (Builder $nested) use ($like): void {
+            $nested
+                ->whereRaw('LOWER(name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(code) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(slug) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(address, \'\')) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(contact_email, \'\')) LIKE ?', [$like]);
+        });
+    }
+}

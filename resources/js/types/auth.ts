@@ -1,8 +1,85 @@
-export type User = {
+export type TenantSummary = {
     id: number;
     name: string;
+    code: string;
+    slug?: string;
+    is_active?: boolean;
+};
+
+export type TenantRecord = {
+    id: number;
+    name: string;
+    code: string;
+    slug: string;
+    address: string | null;
+    contact_email: string | null;
+    contact_phone: string | null;
+    is_active: boolean;
+    users_count: number;
+    principals_count: number;
+    counselors_count: number;
+    students_count: number;
+    created_at: string | null;
+};
+
+export type RoleOption = {
+    value: string;
+    label: string;
+    campus_scoped: boolean;
+};
+
+export type ManagedUser = {
+    id: number;
+    tenant_id: number | null;
+    tenant: TenantSummary | null;
+    name: string;
     email: string;
+    student_id_number: string | null;
+    grade_level: string | null;
+    role: string | null;
+    role_label: string;
+    email_verified_at: string | null;
+    created_at: string | null;
+    can_update: boolean;
+    can_delete: boolean;
+};
+
+export type TenancyContext = {
+    currentTenant: TenantSummary | null;
+    canSwitchTenant: boolean;
+    campuses: TenantSummary[];
+};
+
+export type PaginationLink = {
+    url: string | null;
+    label: string;
+    active: boolean;
+};
+
+export type Paginated<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    links: PaginationLink[];
+    prev_page_url: string | null;
+    next_page_url: string | null;
+};
+
+export type User = {
+    id: number;
+    tenant_id?: number | null;
+    tenant?: TenantSummary | null;
+    name: string;
+    email: string;
+    student_id_number?: string | null;
+    grade_level?: string | null;
     avatar?: string;
+    roles?: string[];
+    permissions?: string[];
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
     created_at: string;

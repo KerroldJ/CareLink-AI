@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
+use App\Models\Concerns\BelongsToTenant;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -13,11 +16,15 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
+ * @property int|null $tenant_id
  * @property string $name
  * @property string $email
+ * @property string|null $student_id_number
+ * @property string|null $grade_level
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -26,13 +33,14 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Tenant|null $tenant
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['tenant_id', 'name', 'email', 'student_id_number', 'grade_level', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use BelongsToTenant, HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
      * Get the attributes that should be cast.
@@ -46,5 +54,114 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Determine whether the user is a global system administrator.
+     */
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(UserRole::Admin->value);
+    }
+
+    /**
+     * Determine whether the user is a school campus principal.
+     */
+    public function isPrincipal(): bool
+    {
+        return $this->hasRole(UserRole::Principal->value);
+    }
+
+    /**
+     * Determine whether the user is a guidance counselor.
+     */
+    public function isCounselor(): bool
+    {
+        return $this->hasRole(UserRole::Counselor->value);
+    }
+
+    /**
+     * Determine whether the user is a student.
+     */
+    public function isStudent(): bool
+    {
+        return $this->hasRole(UserRole::Student->value);
+    }
+
+    /**
+     * Get the user's primary role value.
+     */
+    public function primaryRole(): ?string
+    {
+        $role = $this->roles->first();
+
+        return is_string($role?->getAttribute('name')) ? $role->getAttribute('name') : null;
+    }
+
+    /**
+     * Scope query to users visible to the given acting user and optional active campus.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeVisibleTo(Builder $query, self $actor, ?Tenant $activeTenant = null): Builder
+    {
+        if ($actor->isAdmin()) {
+            if ($activeTenant !== null) {
+                return $query->where('tenant_id', $activeTenant->getKey());
+            }
+
+            return $query;
+        }
+
+        if ($actor->tenant_id === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('tenant_id', $actor->tenant_id);
+    }
+
+    /**
+     * Scope query by search term across name, email, or student ID number.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeSearch(Builder $query, ?string $term): Builder
+    {
+        $search = trim((string) $term);
+
+        if ($search === '') {
+            return $query;
+        }
+
+        $like = '%'.strtolower($search).'%';
+
+        return $query->where(function (Builder $nested) use ($like): void {
+            $nested
+                ->whereRaw('LOWER(name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(student_id_number, \'\')) LIKE ?', [$like]);
+        });
+    }
+
+    /**
+     * Scope query to users holding a specific Spatie role name.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeWithRoleFilter(Builder $query, ?string $role): Builder
+    {
+        $roleName = trim((string) $role);
+
+        if ($roleName === '' || $roleName === 'all') {
+            return $query;
+        }
+
+        return $query->whereHas(
+            'roles',
+            fn (Builder $roleQuery): Builder => $roleQuery->where('name', $roleName),
+        );
     }
 }

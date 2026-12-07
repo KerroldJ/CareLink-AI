@@ -12,7 +12,8 @@ import { email } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Forgot password',
-        description: 'Enter your email to receive a password reset link',
+        description:
+            'Enter your school email address and we will send you a password reset link',
     },
 });
 
@@ -22,45 +23,54 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Forgot password" />
+    <div>
+        <Head title="Forgot password" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
-        {{ status }}
-    </div>
+        <div
+            v-if="status"
+            role="status"
+            class="mb-5 rounded-lg border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-sm font-medium text-primary"
+        >
+            {{ status }}
+        </div>
 
-    <div class="space-y-6">
-        <Form v-bind="email.form()" v-slot="{ errors, processing }">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autocomplete="off"
-                    v-focus
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
+        <div class="flex flex-col gap-5">
+            <Form
+                v-bind="email.form()"
+                v-slot="{ errors, processing }"
+                class="grid gap-4"
+            >
+                <div class="grid gap-2">
+                    <Label for="email">School email</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        name="email"
+                        required
+                        autocomplete="email"
+                        v-focus
+                        placeholder="name@school.edu"
+                        :aria-invalid="Boolean(errors.email)"
+                        class="h-10"
+                    />
+                    <InputError :message="errors.email" />
+                </div>
 
-            <div class="my-6 flex items-center justify-start">
                 <Button
-                    class="w-full"
+                    type="submit"
+                    class="mt-1 h-10 w-full font-semibold shadow-xs"
                     :disabled="processing"
                     data-test="email-password-reset-link-button"
                 >
                     <Spinner v-if="processing" />
-                    Email password reset link
+                    Send reset link
                 </Button>
-            </div>
-        </Form>
+            </Form>
 
-        <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>Or, return to</span>
-            <TextLink :href="login()">log in</TextLink>
+            <div class="text-center text-sm text-muted-foreground">
+                Remembered your password?
+                <TextLink :href="login()">Sign in</TextLink>
+            </div>
         </div>
     </div>
 </template>

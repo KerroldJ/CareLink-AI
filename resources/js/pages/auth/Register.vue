@@ -16,99 +16,106 @@ defineProps<{
 
 defineOptions({
     layout: {
-        title: 'Create an account',
-        description: 'Enter your details below to create your account',
+        title: 'Create your account',
+        description:
+            'Join CareLink-AI to access school guidance and student support tools',
     },
 });
 </script>
 
 <template>
-    <Head title="Register" />
+    <div>
+        <Head title="Create account" />
 
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password', 'password_confirmation']"
-        v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="name">Name</Label>
-                <Input
-                    id="name"
-                    type="text"
-                    required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="name"
-                    name="name"
-                    placeholder="Full name"
-                />
-                <InputError :message="errors.name" />
+        <Form
+            v-bind="store.form()"
+            :reset-on-success="['password', 'password_confirmation']"
+            v-slot="{ errors, processing }"
+            class="flex flex-col gap-5"
+        >
+            <div class="grid gap-4">
+                <div class="grid gap-2">
+                    <Label for="name">Full name</Label>
+                    <Input
+                        id="name"
+                        type="text"
+                        required
+                        v-focus
+                        autocomplete="name"
+                        name="name"
+                        placeholder="e.g., Maria Santos"
+                        :aria-invalid="Boolean(errors.name)"
+                        class="h-10"
+                    />
+                    <InputError :message="errors.name" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="email">School email</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        required
+                        autocomplete="email"
+                        name="email"
+                        placeholder="name@school.edu"
+                        :aria-invalid="Boolean(errors.email)"
+                        class="h-10"
+                    />
+                    <InputError :message="errors.email" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="password">Password</Label>
+                    <PasswordInput
+                        id="password"
+                        required
+                        autocomplete="new-password"
+                        name="password"
+                        placeholder="Create a password"
+                        :passwordrules="passwordRules"
+                        :aria-invalid="Boolean(errors.password)"
+                        class="h-10"
+                    />
+                    <p
+                        v-if="!errors.password"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Use at least 8 characters to keep your account secure.
+                    </p>
+                    <InputError :message="errors.password" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="password_confirmation">Confirm password</Label>
+                    <PasswordInput
+                        id="password_confirmation"
+                        required
+                        autocomplete="new-password"
+                        name="password_confirmation"
+                        placeholder="Re-enter your password"
+                        :passwordrules="passwordRules"
+                        :aria-invalid="Boolean(errors.password_confirmation)"
+                        class="h-10"
+                    />
+                    <InputError :message="errors.password_confirmation" />
+                </div>
+
+                <Button
+                    type="submit"
+                    class="mt-1 h-10 w-full font-semibold shadow-xs"
+                    :disabled="processing"
+                    data-test="register-user-button"
+                >
+                    <Spinner v-if="processing" />
+                    Create account
+                </Button>
             </div>
 
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    required
-                    :tabindex="2"
-                    autocomplete="email"
-                    name="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
+            <div class="text-center text-sm text-muted-foreground">
+                Already have an account?
+                <TextLink :href="login()">Sign in</TextLink>
             </div>
-
-            <div class="grid gap-2">
-                <Label for="password">Password</Label>
-                <PasswordInput
-                    id="password"
-                    required
-                    :tabindex="3"
-                    autocomplete="new-password"
-                    name="password"
-                    placeholder="Password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
-                <PasswordInput
-                    id="password_confirmation"
-                    required
-                    :tabindex="4"
-                    autocomplete="new-password"
-                    name="password_confirmation"
-                    placeholder="Confirm password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password_confirmation" />
-            </div>
-
-            <Button
-                type="submit"
-                class="mt-2 w-full"
-                tabindex="5"
-                :disabled="processing"
-                data-test="register-user-button"
-            >
-                <Spinner v-if="processing" />
-                Create account
-            </Button>
-        </div>
-
-        <div class="text-center text-sm text-muted-foreground">
-            Already have an account?
-            <TextLink
-                :href="login()"
-                class="underline underline-offset-4"
-                :tabindex="6"
-                >Log in</TextLink
-            >
-        </div>
-    </Form>
+        </Form>
+    </div>
 </template>

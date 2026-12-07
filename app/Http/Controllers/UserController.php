@@ -1,0 +1,222 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\UserRole;
+use App\Http\Requests\Users\StoreUserRequest;
+use App\Http\Requests\Users\UpdateUserRequest;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class UserController extends Controller
+{
+    /**
+     * Display the campus-scoped or global user management directory.
+     */
+    public function index(Request $request): Response
+    {
+        Gate::authorize('viewAny', User::class);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $isAdmin = $actor->isAdmin();
+        $currentTenant = Tenant::current();
+
+        $search = trim((string) $request->string('search'));
+        $role = trim((string) $request->string('role', 'all'));
+        $rawTenantFilter = trim((string) $request->string('tenant_id', ''));
+
+        $effectiveTenantId = null;
+
+        if ($isAdmin) {
+            if ($rawTenantFilter !== '' && $rawTenantFilter !== 'all' && is_numeric($rawTenantFilter)) {
+                $effectiveTenantId = (int) $rawTenantFilter;
+            } elseif ($rawTenantFilter === '' && $currentTenant !== null) {
+                $effectiveTenantId = $currentTenant->getKey();
+            }
+        } else {
+            $effectiveTenantId = $actor->tenant_id;
+        }
+
+        $baseScope = User::query()->visibleTo($actor, $isAdmin ? null : $currentTenant);
+
+        if ($isAdmin && $effectiveTenantId !== null) {
+            $baseScope->where('tenant_id', $effectiveTenantId);
+        }
+
+        $users = (clone $baseScope)
+            ->with(['tenant:id,name,code', 'roles:id,name'])
+            ->search($search)
+            ->withRoleFilter($role)
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString()
+            ->through(function (User $managedUser) use ($actor): array {
+                $primaryRole = $managedUser->primaryRole();
+                $roleEnum = $primaryRole !== null ? UserRole::tryFrom($primaryRole) : null;
+
+                return [
+                    'id' => $managedUser->id,
+                    'tenant_id' => $managedUser->tenant_id,
+                    'tenant' => $managedUser->tenant !== null
+                        ? [
+                            'id' => $managedUser->tenant->id,
+                            'name' => $managedUser->tenant->name,
+                            'code' => $managedUser->tenant->code,
+                        ]
+                        : null,
+                    'name' => $managedUser->name,
+                    'email' => $managedUser->email,
+                    'student_id_number' => $managedUser->student_id_number,
+                    'grade_level' => $managedUser->grade_level,
+                    'role' => $primaryRole,
+                    'role_label' => $roleEnum?->label() ?? 'Unassigned',
+                    'email_verified_at' => $managedUser->email_verified_at?->toISOString(),
+                    'created_at' => $managedUser->created_at?->toISOString(),
+                    'can_update' => $actor->can('update', $managedUser),
+                    'can_delete' => $actor->can('delete', $managedUser),
+                ];
+            });
+
+        $campuses = $isAdmin
+            ? Tenant::query()
+                ->orderBy('name')
+                ->get(['id', 'name', 'code', 'is_active'])
+                ->map(fn (Tenant $tenant): array => [
+                    'id' => $tenant->id,
+                    'name' => $tenant->name,
+                    'code' => $tenant->code,
+                    'is_active' => $tenant->is_active,
+                ])
+                ->all()
+            : ($actor->tenant !== null
+                ? [[
+                    'id' => $actor->tenant->id,
+                    'name' => $actor->tenant->name,
+                    'code' => $actor->tenant->code,
+                    'is_active' => $actor->tenant->is_active,
+                ]]
+                : []);
+
+        return Inertia::render('users/Index', [
+            'users' => $users,
+            'filters' => [
+                'search' => $search,
+                'role' => in_array($role, ['all', ...UserRole::values()], true) ? $role : 'all',
+                'tenant_id' => $effectiveTenantId !== null ? (string) $effectiveTenantId : 'all',
+            ],
+            'stats' => [
+                'total' => (clone $baseScope)->count(),
+                'principals' => (clone $baseScope)->withRoleFilter(UserRole::Principal->value)->count(),
+                'counselors' => (clone $baseScope)->withRoleFilter(UserRole::Counselor->value)->count(),
+                'students' => (clone $baseScope)->withRoleFilter(UserRole::Student->value)->count(),
+            ],
+            'assignableRoles' => $isAdmin
+                ? UserRole::options()
+                : UserRole::options(UserRole::principalManageable()),
+            'filterRoles' => $isAdmin
+                ? UserRole::options()
+                : UserRole::options([UserRole::Principal, UserRole::Counselor, UserRole::Student]),
+            'campuses' => $campuses,
+            'canSelectCampus' => $isAdmin,
+        ]);
+    }
+
+    /**
+     * Store a newly created user account with role and campus assignment.
+     */
+    public function store(StoreUserRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $user = DB::transaction(function () use ($validated): User {
+            $user = User::query()->create([
+                'tenant_id' => $validated['tenant_id'] ?? null,
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'student_id_number' => $validated['student_id_number'] ?? null,
+                'grade_level' => $validated['grade_level'] ?? null,
+                'password' => $validated['password'],
+            ]);
+
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $user->syncRoles([$validated['role']]);
+
+            return $user;
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('User ":name" created.', ['name' => $user->name]),
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Update an existing user account and role assignment.
+     */
+    public function update(UpdateUserRequest $request, User $user): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($user, $validated): void {
+            $attributes = [
+                'tenant_id' => $validated['tenant_id'] ?? null,
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'student_id_number' => $validated['student_id_number'] ?? null,
+                'grade_level' => $validated['grade_level'] ?? null,
+            ];
+
+            if (! empty($validated['password'])) {
+                $attributes['password'] = $validated['password'];
+            }
+
+            $user->update($attributes);
+            $user->syncRoles([$validated['role']]);
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('User ":name" updated.', ['name' => $user->name]),
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Delete a user account within the actor's authorized campus scope.
+     */
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        if (! $actor->can('users.delete')) {
+            abort(403);
+        }
+
+        if (! $actor->isAdmin() && ($actor->tenant_id === null || $user->tenant_id !== $actor->tenant_id)) {
+            abort(404);
+        }
+
+        Gate::authorize('delete', $user);
+
+        $deletedName = $user->name;
+        $user->delete();
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('User ":name" deleted.', ['name' => $deletedName]),
+        ]);
+
+        return back();
+    }
+}

@@ -8,9 +8,9 @@ import { send } from '@/routes/verification';
 
 defineOptions({
     layout: {
-        title: 'Email verification',
+        title: 'Verify your email',
         description:
-            'Please verify your email address by clicking on the link we just emailed to you.',
+            'Please verify your school email address by clicking the link we just sent you',
     },
 });
 
@@ -20,28 +20,35 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Email verification" />
+    <div>
+        <Head title="Email verification" />
 
-    <div
-        v-if="status === 'verification-link-sent'"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
-        A new verification link has been sent to the email address you provided
-        during registration.
+        <div
+            v-if="status === 'verification-link-sent'"
+            role="status"
+            class="mb-5 rounded-lg border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-sm font-medium text-primary"
+        >
+            A new verification link has been sent to the email address you
+            provided during registration.
+        </div>
+
+        <Form
+            v-bind="send.form()"
+            class="flex flex-col gap-4 text-center"
+            v-slot="{ processing }"
+        >
+            <Button
+                type="submit"
+                :disabled="processing"
+                class="h-10 w-full font-semibold shadow-xs"
+            >
+                <Spinner v-if="processing" />
+                Resend verification email
+            </Button>
+
+            <TextLink :href="logout()" as="button" class="mx-auto text-sm">
+                Sign out
+            </TextLink>
+        </Form>
     </div>
-
-    <Form
-        v-bind="send.form()"
-        class="space-y-6 text-center"
-        v-slot="{ processing }"
-    >
-        <Button :disabled="processing" variant="secondary">
-            <Spinner v-if="processing" />
-            Resend verification email
-        </Button>
-
-        <TextLink :href="logout()" as="button" class="mx-auto block text-sm">
-            Log out
-        </TextLink>
-    </Form>
 </template>

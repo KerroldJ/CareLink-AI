@@ -11,12 +11,11 @@ import { Spinner } from '@/components/ui/spinner';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import PasskeyVerify from '@/components/PasskeyVerify.vue';
 
 defineOptions({
     layout: {
-        title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
+        title: 'Welcome back',
+        description: 'Sign in to access your CareLink-AI guidance portal',
     },
 });
 
@@ -27,84 +26,88 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Log in" />
+    <div>
+        <Head title="Sign in" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
-        {{ status }}
-    </div>
+        <div
+            v-if="status"
+            role="status"
+            class="mb-5 rounded-lg border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-sm font-medium text-primary"
+        >
+            {{ status }}
+        </div>
 
-    <PasskeyVerify />
-
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password']"
-        v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
-                    <TextLink
-                        v-if="canResetPassword"
-                        :href="request()"
-                        class="text-sm"
-                        :tabindex="5"
-                    >
-                        Forgot your password?
-                    </TextLink>
+        <Form
+            v-bind="store.form()"
+            :reset-on-success="['password']"
+            v-slot="{ errors, processing }"
+            class="flex flex-col gap-5"
+        >
+            <div class="grid gap-4">
+                <div class="grid gap-2">
+                    <Label for="email">School email</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        name="email"
+                        required
+                        v-focus
+                        autocomplete="email"
+                        placeholder="name@school.edu"
+                        :aria-invalid="Boolean(errors.email)"
+                        class="h-10"
+                    />
+                    <InputError :message="errors.email" />
                 </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    :tabindex="2"
-                    autocomplete="current-password"
-                    placeholder="Password"
-                />
-                <InputError :message="errors.password" />
+
+                <div class="grid gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <Label for="password">Password</Label>
+                        <TextLink
+                            v-if="canResetPassword"
+                            :href="request()"
+                            class="text-xs"
+                        >
+                            Forgot password?
+                        </TextLink>
+                    </div>
+                    <PasswordInput
+                        id="password"
+                        name="password"
+                        required
+                        autocomplete="current-password"
+                        placeholder="Enter your password"
+                        :aria-invalid="Boolean(errors.password)"
+                        class="h-10"
+                    />
+                    <InputError :message="errors.password" />
+                </div>
+
+                <div class="flex items-center justify-between pt-0.5">
+                    <Label
+                        for="remember"
+                        class="flex cursor-pointer items-center gap-2.5 text-sm font-normal text-muted-foreground select-none"
+                    >
+                        <Checkbox id="remember" name="remember" />
+                        <span>Keep me signed in</span>
+                    </Label>
+                </div>
+
+                <Button
+                    type="submit"
+                    class="mt-1 h-10 w-full font-semibold shadow-xs"
+                    :disabled="processing"
+                    data-test="login-button"
+                >
+                    <Spinner v-if="processing" />
+                    Sign in
+                </Button>
             </div>
 
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Remember me</span>
-                </Label>
+            <div class="text-center text-sm text-muted-foreground">
+                New to CareLink-AI?
+                <TextLink :href="register()">Create an account</TextLink>
             </div>
-
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                :tabindex="4"
-                :disabled="processing"
-                data-test="login-button"
-            >
-                <Spinner v-if="processing" />
-                Log in
-            </Button>
-        </div>
-
-        <div class="text-center text-sm text-muted-foreground">
-            Don't have an account?
-            <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
-        </div>
-    </Form>
+        </Form>
+    </div>
 </template>

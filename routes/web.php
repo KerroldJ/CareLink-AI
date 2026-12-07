@@ -1,11 +1,31 @@
 <?php
 
+use App\Http\Controllers\ActiveTenantController;
+use App\Http\Controllers\TenantController;
+use App\Http\Controllers\UserController;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Welcome')->name('home');
+Route::get('/', function (): RedirectResponse {
+    if (Auth::check()) {
+        return to_route('dashboard');
+    }
+
+    return to_route('login');
+})->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+
+    Route::put('active-tenant', [ActiveTenantController::class, 'update'])
+        ->name('active-tenant.update');
+
+    Route::resource('tenants', TenantController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
+
+    Route::resource('users', UserController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
 });
 
 require __DIR__.'/settings.php';
