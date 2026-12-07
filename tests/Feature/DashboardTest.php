@@ -116,3 +116,47 @@ test('principal and guidance counselor dashboards are strictly scoped to their o
     'principal' => UserRole::Principal->value,
     'guidance counselor' => UserRole::Counselor->value,
 ]);
+
+test('class adviser dashboard only shows learners in their assigned advisory section', function () {
+    $campus = Tenant::factory()->create(['name' => 'Kabacan NHS']);
+
+    $adviser = User::factory()->forTenant($campus)->create();
+    $adviser->assignRole(UserRole::Adviser->value);
+
+    $grade = GradeLevel::factory()->forTenant($campus)->create(['name' => 'Grade 10']);
+    $advisorySection = Section::factory()->forGradeLevel($grade)->create([
+        'name' => 'Narra',
+        'adviser_id' => $adviser->id,
+    ]);
+    $otherSection = Section::factory()->forGradeLevel($grade)->create([
+        'name' => 'Molave',
+    ]);
+
+    $myLearner = User::factory()->forTenant($campus)->create([
+        'grade_level_id' => $grade->id,
+        'section_id' => $advisorySection->id,
+        'grade_level' => 'Grade 10',
+        'section' => 'Narra',
+    ]);
+    $myLearner->assignRole(UserRole::Student->value);
+
+    $otherLearner = User::factory()->forTenant($campus)->create([
+        'grade_level_id' => $grade->id,
+        'section_id' => $otherSection->id,
+        'grade_level' => 'Grade 10',
+        'section' => 'Molave',
+    ]);
+    $otherLearner->assignRole(UserRole::Student->value);
+
+    $this->actingAs($adviser)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard')
+            ->where('role', UserRole::Adviser->value)
+            ->where('stats.sections', 1)
+            ->where('stats.students', 1)
+            ->has('recentUsers', 1)
+            ->where('recentUsers.0.id', $myLearner->id),
+        );
+});

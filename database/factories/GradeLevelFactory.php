@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\SchoolLevel;
 use App\Models\GradeLevel;
 use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,6 +22,7 @@ class GradeLevelFactory extends Factory
         return [
             'tenant_id' => Tenant::factory(),
             'name' => 'Grade '.fake()->unique()->numberBetween(1, 999),
+            'school_level' => SchoolLevel::JuniorHigh->value,
             'sort_order' => fake()->numberBetween(1, 12),
         ];
     }

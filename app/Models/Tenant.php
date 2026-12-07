@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SchoolLevel;
 use App\Enums\UserRole;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,15 +17,35 @@ use Spatie\Multitenancy\Models\Tenant as BaseTenant;
  * @property int $id
  * @property string $name
  * @property string $code
+ * @property string|null $school_id_code
  * @property string $slug
  * @property string|null $address
+ * @property string|null $municipality
+ * @property string|null $district
+ * @property SchoolLevel $school_level
+ * @property float|null $latitude
+ * @property float|null $longitude
  * @property string|null $contact_email
  * @property string|null $contact_phone
  * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'code', 'slug', 'address', 'contact_email', 'contact_phone', 'is_active'])]
+#[Fillable([
+    'name',
+    'code',
+    'school_id_code',
+    'slug',
+    'address',
+    'municipality',
+    'district',
+    'school_level',
+    'latitude',
+    'longitude',
+    'contact_email',
+    'contact_phone',
+    'is_active',
+])]
 class Tenant extends BaseTenant
 {
     /** @use HasFactory<TenantFactory> */
@@ -39,6 +60,9 @@ class Tenant extends BaseTenant
     {
         return [
             'is_active' => 'boolean',
+            'school_level' => SchoolLevel::class,
+            'latitude' => 'float',
+            'longitude' => 'float',
         ];
     }
 
@@ -118,6 +142,19 @@ class Tenant extends BaseTenant
     }
 
     /**
+     * Class advisers assigned to this school campus.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function advisers(): HasMany
+    {
+        return $this->users()->whereHas(
+            'roles',
+            fn (Builder $query): Builder => $query->where('name', UserRole::Adviser->value),
+        );
+    }
+
+    /**
      * Students enrolled in this school campus.
      *
      * @return HasMany<User, $this>
@@ -182,6 +219,9 @@ class Tenant extends BaseTenant
                 ->whereRaw('LOWER(name) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(code) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(slug) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(school_id_code, \'\')) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(municipality, \'\')) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(COALESCE(district, \'\')) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(COALESCE(address, \'\')) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(COALESCE(contact_email, \'\')) LIKE ?', [$like]);
         });

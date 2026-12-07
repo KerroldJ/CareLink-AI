@@ -39,6 +39,10 @@ class DashboardController extends Controller
             return Inertia::render('Dashboard', $this->counselorPayload($actor, $role, $roleLabel));
         }
 
+        if ($actor->isAdviser()) {
+            return Inertia::render('Dashboard', $this->adviserPayload($actor, $role, $roleLabel));
+        }
+
         return Inertia::render('Dashboard', $this->studentPayload($actor, $role, $roleLabel));
     }
 
@@ -215,6 +219,88 @@ class DashboardController extends Controller
             'campusesOverview' => [],
             'academicOverview' => $this->academicOverviewFor($actor),
             'recentUsers' => $recentStudents,
+        ];
+    }
+
+    /**
+     * Build campus-scoped dashboard data for a class adviser (strictly non-confidential).
+     *
+     * @return array<string, mixed>
+     */
+    private function adviserPayload(User $actor, string $role, string $roleLabel): array
+    {
+        $advisorySections = $actor->advisorySections()
+            ->with('gradeLevel:id,name')
+            ->withCount('students')
+            ->orderBy('name')
+            ->get();
+
+        $sectionIds = $advisorySections->pluck('id')->all();
+
+        $advisoryStudentsCount = $sectionIds !== []
+            ? User::query()
+                ->visibleTo($actor)
+                ->withRoleFilter(UserRole::Student->value)
+                ->whereIn('section_id', $sectionIds)
+                ->count()
+            : 0;
+
+        $recentAdvisoryLearners = $sectionIds !== []
+            ? User::query()
+                ->visibleTo($actor)
+                ->withRoleFilter(UserRole::Student->value)
+                ->whereIn('section_id', $sectionIds)
+                ->with(['tenant:id,name,code', 'roles:id,name'])
+                ->latest()
+                ->limit(5)
+                ->get()
+                ->map(fn (User $user): array => $this->formatRecentUser($user))
+                ->values()
+                ->all()
+            : [];
+
+        return [
+            'role' => $role,
+            'roleLabel' => $roleLabel,
+            'campus' => $this->formatCampus($actor->tenant),
+            'stats' => [
+                'campuses_total' => 0,
+                'campuses_active' => 0,
+                'campuses_inactive' => 0,
+                'users_total' => $advisoryStudentsCount,
+                'principals' => 0,
+                'counselors' => 0,
+                'students' => $advisoryStudentsCount,
+                'assigned_students' => $advisoryStudentsCount,
+                'unassigned_students' => 0,
+                'grade_levels' => $advisorySections->pluck('grade_level_id')->unique()->count(),
+                'sections' => $advisorySections->count(),
+            ],
+            'campusesOverview' => [],
+            'academicOverview' => $advisorySections
+                ->groupBy('grade_level_id')
+                ->map(function ($sections): array {
+                    /** @var Section $first */
+                    $first = $sections->first();
+
+                    return [
+                        'id' => $first->grade_level_id,
+                        'name' => $first->gradeLevel?->name ?? 'Advisory Class',
+                        'sections_count' => $sections->count(),
+                        'students_count' => (int) $sections->sum('students_count'),
+                        'sections' => $sections
+                            ->map(fn (Section $section): array => [
+                                'id' => $section->id,
+                                'name' => $section->name,
+                                'students_count' => (int) $section->students_count,
+                            ])
+                            ->values()
+                            ->all(),
+                    ];
+                })
+                ->values()
+                ->all(),
+            'recentUsers' => $recentAdvisoryLearners,
         ];
     }
 

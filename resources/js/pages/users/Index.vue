@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
+    BookUser,
     Building2,
     Globe,
     GraduationCap,
@@ -93,6 +94,7 @@ type Props = {
         total: number;
         principals: number;
         counselors: number;
+        advisers?: number;
         students: number;
     };
     assignableRoles: RoleOption[];
@@ -171,6 +173,8 @@ function roleBadgeClasses(role: string | null): string {
             return 'border-sky-500/25 bg-sky-500/12 text-sky-700 dark:text-sky-300';
         case 'counselor':
             return 'border-violet-500/25 bg-violet-500/12 text-violet-700 dark:text-violet-300';
+        case 'adviser':
+            return 'border-amber-500/25 bg-amber-500/12 text-amber-700 dark:text-amber-300';
         case 'student':
             return 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
         default:
@@ -186,6 +190,8 @@ function roleIcon(role: string) {
             return ShieldCheck;
         case 'counselor':
             return HeartHandshake;
+        case 'adviser':
+            return BookUser;
         default:
             return GraduationCap;
     }
@@ -218,7 +224,10 @@ const selectedRoleRequiresCampus = computed(() => {
 
 const isStudentRoleSelected = computed(() => userForm.role === 'student');
 const isEmployeeRoleSelected = computed(
-    () => userForm.role === 'principal' || userForm.role === 'counselor',
+    () =>
+        userForm.role === 'principal' ||
+        userForm.role === 'counselor' ||
+        userForm.role === 'adviser',
 );
 
 const availableGradeLevels = computed(() => {
@@ -406,8 +415,8 @@ function confirmDelete(): void {
                 <p class="text-sm text-muted-foreground">
                     {{
                         canSelectCampus
-                            ? 'Manage principals, guidance counselors, students, and system administrators across campuses.'
-                            : 'Manage guidance counselors and student accounts within your school campus.'
+                            ? 'Manage school principals, guidance associates, class advisers, learners, and division administrators across campuses.'
+                            : 'Manage guidance associates, class advisers, and learners within your school campus.'
                     }}
                 </p>
             </div>

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, Layers, LayoutGrid, Users } from '@lucide/vue';
+import {
+    Building2,
+    CalendarClock,
+    Clock,
+    FileUser,
+    Layers,
+    LayoutGrid,
+    Users,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -15,10 +23,13 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as availabilityIndex } from '@/routes/availability';
 import { index as gradeLevelsIndex } from '@/routes/grade-levels';
+import { index as learnerRecordsIndex } from '@/routes/learner-records';
+import { index as schedulesIndex } from '@/routes/schedules';
 import { index as tenantsIndex } from '@/routes/tenants';
 import { index as usersIndex } from '@/routes/users';
-import type { NavGroup } from '@/types';
+import type { NavGroup, NavItem } from '@/types';
 
 const page = usePage();
 
@@ -27,11 +38,33 @@ const permissions = computed<string[]>(
     () => page.props.auth.user?.permissions ?? [],
 );
 
+const isPrincipalOrCounselor = computed(
+    () =>
+        roles.value.includes('principal') || roles.value.includes('counselor'),
+);
+
 const canViewAcademics = computed(
     () =>
-        (roles.value.includes('principal') ||
-            roles.value.includes('counselor')) &&
+        isPrincipalOrCounselor.value &&
         permissions.value.includes('academics.view'),
+);
+
+const canManageSchedules = computed(
+    () =>
+        isPrincipalOrCounselor.value &&
+        permissions.value.includes('schedules.manage'),
+);
+
+const canViewLearnerRecords = computed(
+    () =>
+        (isPrincipalOrCounselor.value || roles.value.includes('adviser')) &&
+        permissions.value.includes('records.view'),
+);
+
+const canManageAvailability = computed(
+    () =>
+        roles.value.includes('counselor') &&
+        permissions.value.includes('appointments.manage'),
 );
 
 const navGroups = computed<NavGroup[]>(() => {
@@ -61,16 +94,53 @@ const navGroups = computed<NavGroup[]>(() => {
         });
     }
 
+    const academicItems: NavItem[] = [];
+
     if (canViewAcademics.value) {
+        academicItems.push({
+            title: 'Grades & Sections',
+            href: gradeLevelsIndex(),
+            icon: Layers,
+        });
+    }
+
+    if (canManageSchedules.value) {
+        academicItems.push({
+            title: 'Timetables & Activities',
+            href: schedulesIndex(),
+            icon: CalendarClock,
+        });
+    }
+
+    if (academicItems.length > 0) {
         groups.push({
             label: 'Academic Management',
-            items: [
-                {
-                    title: 'Grades & Sections',
-                    href: gradeLevelsIndex(),
-                    icon: Layers,
-                },
-            ],
+            items: academicItems,
+        });
+    }
+
+    const guidanceItems: NavItem[] = [];
+
+    if (canViewLearnerRecords.value) {
+        guidanceItems.push({
+            title: 'Learner Records',
+            href: learnerRecordsIndex(),
+            icon: FileUser,
+        });
+    }
+
+    if (canManageAvailability.value) {
+        guidanceItems.push({
+            title: 'My Availability',
+            href: availabilityIndex(),
+            icon: Clock,
+        });
+    }
+
+    if (guidanceItems.length > 0) {
+        groups.push({
+            label: 'Guidance & Learner Care',
+            items: guidanceItems,
         });
     }
 

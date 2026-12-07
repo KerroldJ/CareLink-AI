@@ -7,18 +7,20 @@ enum UserRole: string
     case Admin = 'admin';
     case Principal = 'principal';
     case Counselor = 'counselor';
+    case Adviser = 'adviser';
     case Student = 'student';
 
     /**
-     * Human-readable display label for the role.
+     * Human-readable display label aligned with RA 12080 / SDO Cotabato roles.
      */
     public function label(): string
     {
         return match ($this) {
-            self::Admin => 'System Admin',
-            self::Principal => 'Principal',
-            self::Counselor => 'Guidance Counselor',
-            self::Student => 'Student',
+            self::Admin => 'Division Administrator',
+            self::Principal => 'School Principal',
+            self::Counselor => 'School Guidance Associate',
+            self::Adviser => 'Class Adviser',
+            self::Student => 'Learner',
         };
     }
 
@@ -28,6 +30,14 @@ enum UserRole: string
     public function isCampusScoped(): bool
     {
         return $this !== self::Admin;
+    }
+
+    /**
+     * Whether users with this role are school personnel requiring an employee ID.
+     */
+    public function isEmployee(): bool
+    {
+        return in_array($this, [self::Principal, self::Counselor, self::Adviser], true);
     }
 
     /**
@@ -49,6 +59,7 @@ enum UserRole: string
     {
         return [
             self::Counselor,
+            self::Adviser,
             self::Student,
         ];
     }
@@ -70,7 +81,7 @@ enum UserRole: string
      * Options array formatted for frontend select controls.
      *
      * @param  list<self>|null  $roles
-     * @return list<array{value: string, label: string, campus_scoped: bool}>
+     * @return list<array{value: string, label: string, campus_scoped: bool, is_employee: bool}>
      */
     public static function options(?array $roles = null): array
     {
@@ -81,6 +92,7 @@ enum UserRole: string
                 'value' => $role->value,
                 'label' => $role->label(),
                 'campus_scoped' => $role->isCampusScoped(),
+                'is_employee' => $role->isEmployee(),
             ],
             $cases,
         );

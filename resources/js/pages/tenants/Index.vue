@@ -54,7 +54,7 @@ import {
     update as updateTenant,
 } from '@/routes/tenants';
 import { index as usersIndex } from '@/routes/users';
-import type { Paginated, TenantRecord } from '@/types';
+import type { Paginated, SchoolLevelOption, TenantRecord } from '@/types';
 
 defineOptions({
     layout: {
@@ -79,6 +79,7 @@ type Props = {
         principals: number;
         students: number;
     };
+    schoolLevelOptions: SchoolLevelOption[];
 };
 
 const props = defineProps<Props>();
@@ -122,8 +123,12 @@ const slugTouched = ref(false);
 const tenantForm = useForm({
     name: '',
     code: '',
+    school_id_code: '',
     slug: '',
     address: '',
+    municipality: '',
+    district: '',
+    school_level: 'integrated',
     contact_email: '',
     contact_phone: '',
     is_active: true,
@@ -180,8 +185,12 @@ function openCreateDialog(): void {
     tenantForm.defaults({
         name: '',
         code: '',
+        school_id_code: '',
         slug: '',
         address: '',
+        municipality: '',
+        district: '',
+        school_level: 'integrated',
         contact_email: '',
         contact_phone: '',
         is_active: true,
@@ -198,8 +207,12 @@ function openEditDialog(tenant: TenantRecord): void {
     tenantForm.defaults({
         name: tenant.name,
         code: tenant.code,
+        school_id_code: tenant.school_id_code ?? '',
         slug: tenant.slug,
         address: tenant.address ?? '',
+        municipality: tenant.municipality ?? '',
+        district: tenant.district ?? '',
+        school_level: tenant.school_level || 'integrated',
         contact_email: tenant.contact_email ?? '',
         contact_phone: tenant.contact_phone ?? '',
         is_active: tenant.is_active,
@@ -818,6 +831,88 @@ function confirmDelete(): void {
                                 @input="slugTouched = true"
                             />
                             <InputError :message="tenantForm.errors.slug" />
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-2">
+                            <Label for="tenant-school-id">
+                                DepEd School ID (optional)
+                            </Label>
+                            <Input
+                                id="tenant-school-id"
+                                v-model="tenantForm.school_id_code"
+                                placeholder="e.g., 304401"
+                                class="font-mono"
+                                :aria-invalid="
+                                    Boolean(tenantForm.errors.school_id_code)
+                                "
+                            />
+                            <InputError
+                                :message="tenantForm.errors.school_id_code"
+                            />
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="tenant-school-level">
+                                School level
+                            </Label>
+                            <Select v-model="tenantForm.school_level">
+                                <SelectTrigger
+                                    id="tenant-school-level"
+                                    class="h-10 w-full"
+                                >
+                                    <SelectValue
+                                        placeholder="Select school level"
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="option in schoolLevelOptions"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError
+                                :message="tenantForm.errors.school_level"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-2">
+                            <Label for="tenant-municipality">
+                                Municipality (optional)
+                            </Label>
+                            <Input
+                                id="tenant-municipality"
+                                v-model="tenantForm.municipality"
+                                placeholder="e.g., Kabacan"
+                                :aria-invalid="
+                                    Boolean(tenantForm.errors.municipality)
+                                "
+                            />
+                            <InputError
+                                :message="tenantForm.errors.municipality"
+                            />
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="tenant-district">
+                                District (optional)
+                            </Label>
+                            <Input
+                                id="tenant-district"
+                                v-model="tenantForm.district"
+                                placeholder="e.g., Kabacan North"
+                                :aria-invalid="
+                                    Boolean(tenantForm.errors.district)
+                                "
+                            />
+                            <InputError :message="tenantForm.errors.district" />
                         </div>
                     </div>
 

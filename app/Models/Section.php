@@ -16,13 +16,15 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $tenant_id
  * @property int $grade_level_id
+ * @property int|null $adviser_id
  * @property string $name
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Tenant $tenant
  * @property-read GradeLevel $gradeLevel
+ * @property-read User|null $adviser
  */
-#[Fillable(['tenant_id', 'grade_level_id', 'name'])]
+#[Fillable(['tenant_id', 'grade_level_id', 'adviser_id', 'name'])]
 class Section extends Model
 {
     /** @use HasFactory<SectionFactory> */
@@ -36,6 +38,26 @@ class Section extends Model
     public function gradeLevel(): BelongsTo
     {
         return $this->belongsTo(GradeLevel::class);
+    }
+
+    /**
+     * The class adviser assigned to this section.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function adviser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'adviser_id');
+    }
+
+    /**
+     * Class timetable blocks assigned to this section.
+     *
+     * @return HasMany<ClassSchedule, $this>
+     */
+    public function classSchedules(): HasMany
+    {
+        return $this->hasMany(ClassSchedule::class);
     }
 
     /**

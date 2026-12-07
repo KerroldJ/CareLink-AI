@@ -1,8 +1,12 @@
 <?php
 
 use App\Http\Controllers\ActiveTenantController;
+use App\Http\Controllers\ClassScheduleController;
+use App\Http\Controllers\CounselorAvailabilityController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GradeLevelController;
+use App\Http\Controllers\LearnerRecordController;
+use App\Http\Controllers\SchoolActivityController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\UserController;
@@ -32,6 +36,33 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('sections', SectionController::class)
         ->only(['store', 'update', 'destroy']);
+
+    Route::get('schedules', [ClassScheduleController::class, 'index'])
+        ->name('schedules.index');
+    Route::resource('class-schedules', ClassScheduleController::class)
+        ->only(['store', 'update', 'destroy']);
+    Route::resource('school-activities', SchoolActivityController::class)
+        ->only(['store', 'update', 'destroy']);
+
+    Route::get('learner-records', [LearnerRecordController::class, 'index'])
+        ->name('learner-records.index');
+    Route::get('learner-records/{learner}', [LearnerRecordController::class, 'show'])
+        ->name('learner-records.show');
+    Route::put('learner-records/{learner}/profile', [LearnerRecordController::class, 'updateProfile'])
+        ->name('learner-records.profile.update');
+
+    Route::get('availability', [CounselorAvailabilityController::class, 'index'])
+        ->name('availability.index');
+    Route::post('availability', [CounselorAvailabilityController::class, 'store'])
+        ->name('availability.store');
+    Route::put('availability/{availability}', [CounselorAvailabilityController::class, 'update'])
+        ->name('availability.update');
+    Route::delete('availability/{availability}', [CounselorAvailabilityController::class, 'destroy'])
+        ->name('availability.destroy');
+    Route::post('unavailabilities', [CounselorAvailabilityController::class, 'storeUnavailability'])
+        ->name('unavailabilities.store');
+    Route::delete('unavailabilities/{unavailability}', [CounselorAvailabilityController::class, 'destroyUnavailability'])
+        ->name('unavailabilities.destroy');
 
     Route::resource('users', UserController::class)
         ->only(['index', 'store', 'update', 'destroy']);

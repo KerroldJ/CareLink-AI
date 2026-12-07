@@ -27,6 +27,7 @@ class SectionController extends Controller
         $section = Section::query()->create([
             'tenant_id' => $gradeLevel->tenant_id,
             'grade_level_id' => $gradeLevel->getKey(),
+            'adviser_id' => $validated['adviser_id'] ?? null,
             'name' => $validated['name'],
         ]);
 

@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Academics;
 
+use App\Enums\UserRole;
 use App\Models\Section;
+use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,7 +41,10 @@ class UpdateSectionRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $rawAdviserId = $this->input('adviser_id');
+
         $this->merge([
+            'adviser_id' => is_numeric($rawAdviserId) ? (int) $rawAdviserId : null,
             'name' => trim((string) $this->input('name', '')),
         ]);
     }
@@ -53,8 +58,28 @@ class UpdateSectionRequest extends FormRequest
     {
         /** @var Section $section */
         $section = $this->route('section');
+        $actor = $this->user();
 
         return [
+            'adviser_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, \Closure $fail) use ($actor): void {
+                    if ($value === null) {
+                        return;
+                    }
+
+                    $exists = User::query()
+                        ->whereKey((int) $value)
+                        ->where('tenant_id', $actor?->tenant_id)
+                        ->withRoleFilter(UserRole::Adviser->value)
+                        ->exists();
+
+                    if (! $exists) {
+                        $fail(__('The selected class adviser is invalid for this campus.'));
+                    }
+                },
+            ],
             'name' => [
                 'required',
                 'string',

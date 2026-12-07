@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SchoolLevel;
 use App\Models\Concerns\BelongsToTenant;
 use Database\Factories\GradeLevelFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,12 +16,13 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $tenant_id
  * @property string $name
+ * @property SchoolLevel $school_level
  * @property int $sort_order
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Tenant $tenant
  */
-#[Fillable(['tenant_id', 'name', 'sort_order'])]
+#[Fillable(['tenant_id', 'name', 'school_level', 'sort_order'])]
 class GradeLevel extends Model
 {
     /** @use HasFactory<GradeLevelFactory> */
@@ -34,6 +36,7 @@ class GradeLevel extends Model
     protected function casts(): array
     {
         return [
+            'school_level' => SchoolLevel::class,
             'sort_order' => 'integer',
         ];
     }

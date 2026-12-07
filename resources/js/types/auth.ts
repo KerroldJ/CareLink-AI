@@ -12,18 +12,30 @@ export type TenantPrincipalSummary = {
     email: string;
 };
 
+export type SchoolLevelOption = {
+    value: string;
+    label: string;
+    short_label: string;
+};
+
 export type TenantRecord = {
     id: number;
     name: string;
     code: string;
+    school_id_code: string | null;
     slug: string;
     address: string | null;
+    municipality: string | null;
+    district: string | null;
+    school_level: string;
+    school_level_label: string;
     contact_email: string | null;
     contact_phone: string | null;
     is_active: boolean;
     users_count: number;
     principals_count: number;
     counselors_count: number;
+    advisers_count: number;
     students_count: number;
     principals: TenantPrincipalSummary[];
     created_at: string | null;
@@ -33,6 +45,7 @@ export type RoleOption = {
     value: string;
     label: string;
     campus_scoped: boolean;
+    is_employee?: boolean;
 };
 
 export type SectionOption = {
@@ -51,6 +64,8 @@ export type SectionRecord = {
     id: number;
     tenant_id: number;
     grade_level_id: number;
+    adviser_id: number | null;
+    adviser: TenantPrincipalSummary | null;
     name: string;
     students_count: number;
 };
@@ -60,6 +75,8 @@ export type GradeLevelRecord = {
     tenant_id: number;
     tenant: TenantSummary;
     name: string;
+    school_level: string;
+    school_level_label: string;
     sort_order: number;
     sections_count: number;
     students_count: number;

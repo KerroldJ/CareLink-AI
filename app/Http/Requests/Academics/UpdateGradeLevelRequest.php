@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Academics;
 
+use App\Enums\SchoolLevel;
 use App\Models\GradeLevel;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -39,10 +40,16 @@ class UpdateGradeLevelRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        /** @var GradeLevel|null $gradeLevel */
+        $gradeLevel = $this->route('grade_level');
         $rawSortOrder = $this->input('sort_order');
+        $rawSchoolLevel = trim((string) $this->input('school_level', ''));
 
         $this->merge([
             'name' => trim((string) $this->input('name', '')),
+            'school_level' => $rawSchoolLevel !== ''
+                ? $rawSchoolLevel
+                : ($gradeLevel?->school_level->value ?? SchoolLevel::JuniorHigh->value),
             'sort_order' => is_numeric($rawSortOrder) ? (int) $rawSortOrder : 0,
         ]);
     }
@@ -66,6 +73,7 @@ class UpdateGradeLevelRequest extends FormRequest
                     ->where('tenant_id', $gradeLevel->tenant_id)
                     ->ignore($gradeLevel->getKey()),
             ],
+            'school_level' => ['required', 'string', Rule::in(SchoolLevel::gradeBandValues())],
             'sort_order' => ['required', 'integer', 'min:0', 'max:999'],
         ];
     }

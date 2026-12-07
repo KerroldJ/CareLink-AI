@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SchoolLevel;
+use App\Enums\UserRole;
 use App\Http\Requests\Academics\StoreGradeLevelRequest;
 use App\Http\Requests\Academics\UpdateGradeLevelRequest;
 use App\Models\GradeLevel;
@@ -35,7 +37,10 @@ class GradeLevelController extends Controller
         $gradeLevels = (clone $baseScope)
             ->with([
                 'tenant:id,name,code',
-                'sections' => fn ($query) => $query->withCount('students')->orderBy('name'),
+                'sections' => fn ($query) => $query
+                    ->with('adviser:id,name,email')
+                    ->withCount('students')
+                    ->orderBy('name'),
             ])
             ->withCount(['sections', 'students'])
             ->search($search)
@@ -51,6 +56,8 @@ class GradeLevelController extends Controller
                     'code' => $gradeLevel->tenant->code,
                 ],
                 'name' => $gradeLevel->name,
+                'school_level' => $gradeLevel->school_level->value,
+                'school_level_label' => $gradeLevel->school_level->shortLabel(),
                 'sort_order' => $gradeLevel->sort_order,
                 'sections_count' => (int) $gradeLevel->sections_count,
                 'students_count' => (int) $gradeLevel->students_count,
@@ -59,11 +66,32 @@ class GradeLevelController extends Controller
                         'id' => $section->id,
                         'tenant_id' => $section->tenant_id,
                         'grade_level_id' => $section->grade_level_id,
+                        'adviser_id' => $section->adviser_id,
+                        'adviser' => $section->adviser !== null
+                            ? [
+                                'id' => $section->adviser->id,
+                                'name' => $section->adviser->name,
+                                'email' => $section->adviser->email,
+                            ]
+                            : null,
                         'name' => $section->name,
                         'students_count' => (int) $section->students_count,
                     ])
                     ->values()
                     ->all(),
+            ])
+            ->values()
+            ->all();
+
+        $advisers = User::query()
+            ->visibleTo($actor)
+            ->withRoleFilter(UserRole::Adviser->value)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email'])
+            ->map(fn (User $adviser): array => [
+                'id' => $adviser->id,
+                'name' => $adviser->name,
+                'email' => $adviser->email,
             ])
             ->values()
             ->all();
@@ -94,6 +122,8 @@ class GradeLevelController extends Controller
                     ->count(),
             ],
             'campuses' => $campuses,
+            'advisers' => $advisers,
+            'schoolLevelOptions' => SchoolLevel::options(SchoolLevel::gradeBands()),
             'canSelectCampus' => false,
         ]);
     }

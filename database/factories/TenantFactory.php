@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\SchoolLevel;
 use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -23,8 +24,20 @@ class TenantFactory extends Factory
         return [
             'name' => $campusName,
             'code' => strtoupper(fake()->unique()->bothify('CL-###??')),
+            'school_id_code' => (string) fake()->unique()->numberBetween(304000, 309999),
             'slug' => Str::slug($campusName).'-'.fake()->unique()->numberBetween(100, 999),
             'address' => fake()->streetAddress().', '.fake()->city(),
+            'municipality' => fake()->randomElement([
+                'Kabacan',
+                'Midsayap',
+                'M\'lang',
+                'Carmen',
+                'Makilala',
+                'Tulunan',
+                'Pigcawayan',
+            ]),
+            'district' => 'District '.fake()->numberBetween(1, 3),
+            'school_level' => SchoolLevel::Integrated->value,
             'contact_email' => fake()->unique()->companyEmail(),
             'contact_phone' => fake()->phoneNumber(),
             'is_active' => true,

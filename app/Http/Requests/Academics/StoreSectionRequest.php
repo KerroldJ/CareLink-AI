@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Academics;
 
+use App\Enums\UserRole;
 use App\Models\GradeLevel;
 use App\Models\Section;
+use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,9 +26,11 @@ class StoreSectionRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $rawGradeLevelId = $this->input('grade_level_id');
+        $rawAdviserId = $this->input('adviser_id');
 
         $this->merge([
             'grade_level_id' => is_numeric($rawGradeLevelId) ? (int) $rawGradeLevelId : null,
+            'adviser_id' => is_numeric($rawAdviserId) ? (int) $rawAdviserId : null,
             'name' => trim((string) $this->input('name', '')),
         ]);
     }
@@ -46,6 +50,25 @@ class StoreSectionRequest extends FormRequest
 
         return [
             'grade_level_id' => ['required', 'integer', $gradeLevelExists],
+            'adviser_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, \Closure $fail) use ($actor): void {
+                    if ($value === null) {
+                        return;
+                    }
+
+                    $exists = User::query()
+                        ->whereKey((int) $value)
+                        ->where('tenant_id', $actor?->tenant_id)
+                        ->withRoleFilter(UserRole::Adviser->value)
+                        ->exists();
+
+                    if (! $exists) {
+                        $fail(__('The selected class adviser is invalid for this campus.'));
+                    }
+                },
+            ],
             'name' => [
                 'required',
                 'string',

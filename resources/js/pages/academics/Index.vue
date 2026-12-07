@@ -34,6 +34,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import {
     destroy as destroyGradeLevel,
@@ -46,7 +53,13 @@ import {
     store as storeSection,
     update as updateSection,
 } from '@/routes/sections';
-import type { GradeLevelRecord, SectionRecord, TenantSummary } from '@/types';
+import type {
+    GradeLevelRecord,
+    SchoolLevelOption,
+    SectionRecord,
+    TenantPrincipalSummary,
+    TenantSummary,
+} from '@/types';
 
 defineOptions({
     layout: {
@@ -71,6 +84,8 @@ type Props = {
         students: number;
     };
     campuses: TenantSummary[];
+    advisers: TenantPrincipalSummary[];
+    schoolLevelOptions: SchoolLevelOption[];
     canSelectCampus: boolean;
 };
 
@@ -121,6 +136,7 @@ const editingGradeLevel = ref<GradeLevelRecord | null>(null);
 const gradeForm = useForm({
     tenant_id: '',
     name: '',
+    school_level: 'junior_high',
     sort_order: 0,
 });
 
@@ -142,6 +158,7 @@ function openCreateGradeDialog(): void {
     gradeForm.defaults({
         tenant_id: defaultCampusId(),
         name: '',
+        school_level: 'junior_high',
         sort_order: props.gradeLevels.length + 1,
     });
     gradeForm.reset();
@@ -154,6 +171,7 @@ function openEditGradeDialog(gradeLevel: GradeLevelRecord): void {
     gradeForm.defaults({
         tenant_id: String(gradeLevel.tenant_id),
         name: gradeLevel.name,
+        school_level: gradeLevel.school_level || 'junior_high',
         sort_order: gradeLevel.sort_order,
     });
     gradeForm.reset();
@@ -218,6 +236,7 @@ const editingSection = ref<SectionRecord | null>(null);
 
 const sectionForm = useForm({
     grade_level_id: '',
+    adviser_id: 'none',
     name: '',
 });
 
@@ -227,6 +246,7 @@ function openCreateSectionDialog(gradeLevel: GradeLevelRecord): void {
     sectionForm.clearErrors();
     sectionForm.defaults({
         grade_level_id: String(gradeLevel.id),
+        adviser_id: 'none',
         name: '',
     });
     sectionForm.reset();
@@ -242,6 +262,7 @@ function openEditSectionDialog(
     sectionForm.clearErrors();
     sectionForm.defaults({
         grade_level_id: String(gradeLevel.id),
+        adviser_id: section.adviser_id ? String(section.adviser_id) : 'none',
         name: section.name,
     });
     sectionForm.reset();
@@ -249,18 +270,29 @@ function openEditSectionDialog(
 }
 
 function submitSectionForm(): void {
+    const payloadTransform = (data: {
+        grade_level_id: string;
+        adviser_id: string;
+        name: string;
+    }) => ({
+        ...data,
+        adviser_id: data.adviser_id === 'none' ? '' : data.adviser_id,
+    });
+
     if (editingSection.value) {
-        sectionForm.put(updateSection(editingSection.value.id).url, {
-            preserveScroll: true,
-            onSuccess: () => {
-                isSectionDialogOpen.value = false;
-            },
-        });
+        sectionForm
+            .transform(payloadTransform)
+            .put(updateSection(editingSection.value.id).url, {
+                preserveScroll: true,
+                onSuccess: () => {
+                    isSectionDialogOpen.value = false;
+                },
+            });
 
         return;
     }
 
-    sectionForm.post(storeSection().url, {
+    sectionForm.transform(payloadTransform).post(storeSection().url, {
         preserveScroll: true,
         onSuccess: () => {
             isSectionDialogOpen.value = false;
@@ -543,6 +575,12 @@ function confirmDeleteSection(): void {
                                             {{ grade.name }}
                                         </span>
                                         <Badge
+                                            variant="outline"
+                                            class="text-[11px]"
+                                        >
+                                            {{ grade.school_level_label }}
+                                        </Badge>
+                                        <Badge
                                             v-if="canSelectCampus"
                                             variant="secondary"
                                             class="gap-1 text-[11px]"
@@ -632,6 +670,12 @@ function confirmDeleteSection(): void {
                                 >
                                     <span class="font-medium text-foreground">
                                         {{ section.name }}
+                                    </span>
+                                    <span
+                                        v-if="section.adviser"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        &middot; {{ section.adviser.name }}
                                     </span>
                                     <span
                                         class="rounded-full bg-background px-2 py-0.5 text-[11px] text-muted-foreground ring-1 ring-border/70"
@@ -753,6 +797,35 @@ function confirmDeleteSection(): void {
                     </div>
 
                     <div class="flex flex-col gap-2">
+                        <Label for="grade-school-level">
+                            School level band
+                            <span class="font-normal text-destructive"
+                                >(required)</span
+                            >
+                        </Label>
+                        <Select v-model="gradeForm.school_level">
+                            <SelectTrigger
+                                id="grade-school-level"
+                                class="h-10 w-full"
+                            >
+                                <SelectValue
+                                    placeholder="Select school level"
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="option in schoolLevelOptions"
+                                    :key="option.value"
+                                    :value="option.value"
+                                >
+                                    {{ option.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <InputError :message="gradeForm.errors.school_level" />
+                    </div>
+
+                    <div class="flex flex-col gap-2">
                         <Label for="grade-sort">Display order (optional)</Label>
                         <Input
                             id="grade-sort"
@@ -844,6 +917,35 @@ function confirmDeleteSection(): void {
                         <InputError
                             :message="sectionForm.errors.grade_level_id"
                         />
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <Label for="section-adviser">
+                            Class adviser (optional)
+                        </Label>
+                        <Select v-model="sectionForm.adviser_id">
+                            <SelectTrigger
+                                id="section-adviser"
+                                class="h-10 w-full"
+                            >
+                                <SelectValue
+                                    placeholder="Unassigned class adviser"
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">
+                                    Unassigned
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="adviser in advisers"
+                                    :key="adviser.id"
+                                    :value="String(adviser.id)"
+                                >
+                                    {{ adviser.name }} ({{ adviser.email }})
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <InputError :message="sectionForm.errors.adviser_id" />
                     </div>
 
                     <DialogFooter class="gap-2 border-t border-border/70 pt-4">

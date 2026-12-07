@@ -314,7 +314,44 @@ test('principal cannot update or delete another principal in their own campus', 
     $this->assertModelExists($principalTwo);
 });
 
-test('counselors and students cannot access user management', function (string $role) {
+test('principal can create a class adviser with an employee id in their campus', function () {
+    $campus = Tenant::factory()->create();
+    $principal = User::factory()->forTenant($campus)->create();
+    $principal->assignRole(UserRole::Principal->value);
+
+    $this->actingAs($principal)
+        ->from(route('users.index'))
+        ->post(route('users.store'), [
+            'name' => 'Adviser Missing ID',
+            'email' => 'adviser.missing@campus.edu',
+            'role' => UserRole::Adviser->value,
+            'tenant_id' => $campus->id,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])
+        ->assertSessionHasErrors('employee_id');
+
+    $this->actingAs($principal)
+        ->from(route('users.index'))
+        ->post(route('users.store'), [
+            'name' => 'Maria Adviser',
+            'email' => 'adviser.maria@campus.edu',
+            'role' => UserRole::Adviser->value,
+            'tenant_id' => $campus->id,
+            'employee_id' => 'EMP-ADV-001',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $adviser = User::query()->where('email', 'adviser.maria@campus.edu')->first();
+    expect($adviser)->not->toBeNull();
+    expect($adviser->tenant_id)->toBe($campus->id);
+    expect($adviser->employee_id)->toBe('EMP-ADV-001');
+    expect($adviser->hasRole(UserRole::Adviser->value))->toBeTrue();
+});
+
+test('counselors, advisers, and students cannot access user management', function (string $role) {
     $campus = Tenant::factory()->create();
     $actor = User::factory()->forTenant($campus)->create();
     $actor->assignRole($role);
@@ -336,5 +373,6 @@ test('counselors and students cannot access user management', function (string $
     $this->actingAs($actor)->delete(route('users.destroy', $otherStudent))->assertForbidden();
 })->with([
     'counselor' => UserRole::Counselor->value,
+    'adviser' => UserRole::Adviser->value,
     'student' => UserRole::Student->value,
 ]);

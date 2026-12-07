@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SchoolLevel;
 use App\Enums\UserRole;
 use App\Http\Middleware\ResolveCurrentTenant;
 use App\Http\Requests\Tenants\StoreTenantRequest;
@@ -33,7 +34,7 @@ class TenantController extends Controller
                     ->select('id', 'tenant_id', 'name', 'email')
                     ->orderBy('name'),
             ])
-            ->withCount(['users', 'principals', 'counselors', 'students'])
+            ->withCount(['users', 'principals', 'counselors', 'advisers', 'students'])
             ->search($search)
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
@@ -44,14 +45,20 @@ class TenantController extends Controller
                 'id' => $tenant->id,
                 'name' => $tenant->name,
                 'code' => $tenant->code,
+                'school_id_code' => $tenant->school_id_code,
                 'slug' => $tenant->slug,
                 'address' => $tenant->address,
+                'municipality' => $tenant->municipality,
+                'district' => $tenant->district,
+                'school_level' => $tenant->school_level->value,
+                'school_level_label' => $tenant->school_level->label(),
                 'contact_email' => $tenant->contact_email,
                 'contact_phone' => $tenant->contact_phone,
                 'is_active' => $tenant->is_active,
                 'users_count' => (int) $tenant->users_count,
                 'principals_count' => (int) $tenant->principals_count,
                 'counselors_count' => (int) $tenant->counselors_count,
+                'advisers_count' => (int) $tenant->advisers_count,
                 'students_count' => (int) $tenant->students_count,
                 'principals' => $tenant->principals
                     ->map(fn (User $principal): array => [
@@ -82,6 +89,7 @@ class TenantController extends Controller
                     ->withRoleFilter(UserRole::Student->value)
                     ->count(),
             ],
+            'schoolLevelOptions' => SchoolLevel::options(),
         ]);
     }
 

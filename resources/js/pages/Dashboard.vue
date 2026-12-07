@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
     BookOpen,
+    BookUser,
     Building2,
     CheckCircle2,
     GraduationCap,
@@ -107,7 +108,7 @@ type DashboardStats = {
 };
 
 type Props = {
-    role: 'admin' | 'principal' | 'counselor' | 'student';
+    role: 'admin' | 'principal' | 'counselor' | 'adviser' | 'student';
     roleLabel: string;
     campus: DashboardCampus | null;
     stats: DashboardStats;
@@ -127,19 +128,24 @@ const firstName = computed(
 const isAdmin = computed(() => props.role === 'admin');
 const isPrincipal = computed(() => props.role === 'principal');
 const isCounselor = computed(() => props.role === 'counselor');
+const isAdviser = computed(() => props.role === 'adviser');
 const isStudent = computed(() => props.role === 'student');
 
 const subtitle = computed(() => {
     if (isAdmin.value) {
-        return 'Monitor school campuses, user accounts, and system-wide guidance coverage.';
+        return 'Monitor school campuses, user accounts, and division-wide guidance coverage.';
     }
 
     if (isPrincipal.value) {
-        return 'Oversee your campus staff, enrolled students, and academic structure.';
+        return 'Oversee your campus staff, enrolled learners, and academic structure.';
     }
 
     if (isCounselor.value) {
-        return 'Track enrolled students and manage grade levels and sections for your campus.';
+        return 'Track enrolled learners and manage grade levels and sections for your campus.';
+    }
+
+    if (isAdviser.value) {
+        return 'Monitor your advisory class learners and approved non-confidential guidance excuse notices.';
     }
 
     return 'View your school campus placement and manage your CareLink-AI account.';
@@ -153,6 +159,8 @@ function roleBadgeClass(role: string | null): string {
             return 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300';
         case 'counselor':
             return 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300';
+        case 'adviser':
+            return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
         case 'student':
             return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
         default:
@@ -186,6 +194,7 @@ function roleBadgeClass(role: string | null): string {
                             v-else-if="isCounselor"
                             class="size-3"
                         />
+                        <BookUser v-else-if="isAdviser" class="size-3" />
                         <Shield v-else-if="isAdmin" class="size-3" />
                         <GraduationCap v-else class="size-3" />
                         {{ roleLabel }}
@@ -1159,6 +1168,202 @@ function roleBadgeClass(role: string | null): string {
                         </CardContent>
                     </Card>
                 </div>
+            </div>
+        </template>
+
+        <!-- CLASS ADVISER DASHBOARD -->
+        <template v-else-if="isAdviser">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Card class="border-border/80 shadow-xs">
+                    <CardHeader
+                        class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    >
+                        <CardTitle
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Advisory Sections
+                        </CardTitle>
+                        <div
+                            class="flex size-8 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400"
+                        >
+                            <BookUser class="size-4" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold tracking-tight">
+                            {{ stats.sections }}
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Sections assigned to you
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card class="border-border/80 shadow-xs">
+                    <CardHeader
+                        class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    >
+                        <CardTitle
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Advisory Learners
+                        </CardTitle>
+                        <div
+                            class="flex size-8 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                        >
+                            <GraduationCap class="size-4" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold tracking-tight">
+                            {{ stats.students }}
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Learners in your advisory class
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card class="border-border/80 shadow-xs">
+                    <CardHeader
+                        class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    >
+                        <CardTitle
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Privacy Boundary
+                        </CardTitle>
+                        <div
+                            class="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                        >
+                            <Shield class="size-4" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-sm font-semibold text-foreground">
+                            Non-Confidential View
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            RA 12080 protects raw clinical counseling notes
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            <div class="grid gap-6 lg:grid-cols-12">
+                <Card class="border-border/80 shadow-xs lg:col-span-7">
+                    <CardHeader class="border-b border-border/70 pb-4">
+                        <CardTitle class="text-base">
+                            My Advisory Classes
+                        </CardTitle>
+                        <CardDescription>
+                            Grade levels and sections under your advisory care.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent class="p-4 sm:p-5">
+                        <p
+                            v-if="academicOverview.length === 0"
+                            class="py-8 text-center text-xs text-muted-foreground"
+                        >
+                            No advisory section has been assigned yet. Contact
+                            your School Principal or Guidance Associate.
+                        </p>
+                        <div v-else class="flex flex-col gap-3">
+                            <div
+                                v-for="grade in academicOverview"
+                                :key="grade.id"
+                                class="rounded-xl border border-border/80 bg-card p-3.5"
+                            >
+                                <div
+                                    class="flex items-center justify-between gap-2"
+                                >
+                                    <span
+                                        class="text-sm font-semibold text-foreground"
+                                    >
+                                        {{ grade.name }}
+                                    </span>
+                                    <span class="text-xs text-muted-foreground">
+                                        {{ grade.students_count }} learners
+                                    </span>
+                                </div>
+                                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="section in grade.sections"
+                                        :key="section.id"
+                                        class="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/30 px-2 py-0.5 text-xs"
+                                    >
+                                        <span>{{ section.name }}</span>
+                                        <span
+                                            class="rounded-full bg-background px-1.5 text-[10px] text-muted-foreground"
+                                        >
+                                            {{ section.students_count }}
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card class="border-border/80 shadow-xs lg:col-span-5">
+                    <CardHeader class="border-b border-border/70 pb-4">
+                        <CardTitle class="text-base">
+                            Advisory Learners
+                        </CardTitle>
+                        <CardDescription>
+                            Recent learners enrolled in your advisory class.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent class="p-4">
+                        <p
+                            v-if="recentUsers.length === 0"
+                            class="py-6 text-center text-xs text-muted-foreground"
+                        >
+                            No learners assigned to your sections yet.
+                        </p>
+                        <div v-else class="flex flex-col gap-3">
+                            <div
+                                v-for="member in recentUsers"
+                                :key="member.id"
+                                class="flex items-center justify-between gap-3"
+                            >
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <Avatar class="size-8 shrink-0">
+                                        <AvatarFallback
+                                            class="bg-primary/10 text-xs font-semibold text-primary"
+                                        >
+                                            {{ getInitials(member.name) }}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div class="flex min-w-0 flex-col">
+                                        <span
+                                            class="truncate text-sm font-medium text-foreground"
+                                        >
+                                            {{ member.name }}
+                                        </span>
+                                        <span
+                                            class="truncate text-xs text-muted-foreground"
+                                        >
+                                            {{
+                                                member.grade_level &&
+                                                member.section
+                                                    ? `${member.grade_level} · ${member.section}`
+                                                    : member.email
+                                            }}
+                                        </span>
+                                    </div>
+                                </div>
+                                <Badge
+                                    variant="outline"
+                                    class="shrink-0 text-[11px]"
+                                    :class="roleBadgeClass(member.role)"
+                                >
+                                    {{ member.role_label }}
+                                </Badge>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
         </template>
 

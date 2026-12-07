@@ -55,7 +55,8 @@ class UpdateUserRequest extends FormRequest
         }
 
         $isStudent = $role === UserRole::Student->value;
-        $isEmployee = in_array($role, [UserRole::Principal->value, UserRole::Counselor->value], true);
+        $roleEnum = UserRole::tryFrom($role);
+        $isEmployee = $roleEnum !== null && $roleEnum->isEmployee();
 
         $this->merge([
             'name' => trim((string) $this->input('name', '')),
@@ -85,7 +86,7 @@ class UpdateUserRequest extends FormRequest
         $roleEnum = UserRole::tryFrom((string) $this->input('role', ''));
         $requiresCampus = $roleEnum !== null && $roleEnum->isCampusScoped();
         $isStudent = $roleEnum === UserRole::Student;
-        $isEmployee = in_array($roleEnum, [UserRole::Principal, UserRole::Counselor], true);
+        $isEmployee = $roleEnum !== null && $roleEnum->isEmployee();
         $tenantId = $this->input('tenant_id');
         $gradeLevelId = $this->input('grade_level_id');
 

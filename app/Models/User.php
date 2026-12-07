@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -82,6 +84,46 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Digital learner profile associated with this student account.
+     *
+     * @return HasOne<LearnerProfile, $this>
+     */
+    public function learnerProfile(): HasOne
+    {
+        return $this->hasOne(LearnerProfile::class);
+    }
+
+    /**
+     * Weekly recurring consultation availability windows for a guidance associate.
+     *
+     * @return HasMany<CounselorAvailability, $this>
+     */
+    public function counselorAvailabilities(): HasMany
+    {
+        return $this->hasMany(CounselorAvailability::class, 'counselor_id');
+    }
+
+    /**
+     * Specific date/time blackout periods for a guidance associate.
+     *
+     * @return HasMany<CounselorUnavailability, $this>
+     */
+    public function counselorUnavailabilities(): HasMany
+    {
+        return $this->hasMany(CounselorUnavailability::class, 'counselor_id');
+    }
+
+    /**
+     * Sections assigned to this user as class adviser.
+     *
+     * @return HasMany<Section, $this>
+     */
+    public function advisorySections(): HasMany
+    {
+        return $this->hasMany(Section::class, 'adviser_id');
+    }
+
+    /**
      * Determine whether the user is a global system administrator.
      */
     public function isAdmin(): bool
@@ -98,7 +140,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Determine whether the user is a guidance counselor.
+     * Determine whether the user is a school guidance associate (counselor).
      */
     public function isCounselor(): bool
     {
@@ -106,7 +148,15 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Determine whether the user is a student.
+     * Determine whether the user is a class adviser.
+     */
+    public function isAdviser(): bool
+    {
+        return $this->hasRole(UserRole::Adviser->value);
+    }
+
+    /**
+     * Determine whether the user is a learner (student).
      */
     public function isStudent(): bool
     {
