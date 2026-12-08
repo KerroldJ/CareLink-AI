@@ -82,7 +82,6 @@ class UpdateUserRequest extends FormRequest
         $actor = $this->user();
         /** @var User $target */
         $target = $this->route('user');
-        $isAdmin = $actor?->isAdmin() ?? false;
         $roleEnum = UserRole::tryFrom((string) $this->input('role', ''));
         $requiresCampus = $roleEnum !== null && $roleEnum->isCampusScoped();
         $isStudent = $roleEnum === UserRole::Student;
@@ -104,7 +103,7 @@ class UpdateUserRequest extends FormRequest
             'role' => [
                 'required',
                 'string',
-                Rule::in($isAdmin ? UserRole::values() : UserRole::principalManageableValues()),
+                Rule::in(UserRole::manageableValuesBy($actor)),
             ],
             'tenant_id' => [
                 Rule::requiredIf($requiresCampus),
@@ -112,7 +111,15 @@ class UpdateUserRequest extends FormRequest
                 'integer',
                 Rule::exists(Tenant::class, 'id'),
             ],
-            'student_id_number' => [Rule::requiredIf($isStudent), 'nullable', 'string', 'max:64'],
+            'student_id_number' => [
+                Rule::requiredIf($isStudent),
+                'nullable',
+                'string',
+                'max:64',
+                Rule::unique(User::class, 'student_id_number')
+                    ->where('tenant_id', $tenantId)
+                    ->ignore($target->getKey()),
+            ],
             'grade_level_id' => [
                 Rule::requiredIf($isStudent),
                 'nullable',

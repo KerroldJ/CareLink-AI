@@ -2,10 +2,13 @@
 
 namespace App\Enums;
 
+use App\Models\User;
+
 enum UserRole: string
 {
     case Admin = 'admin';
     case Principal = 'principal';
+    case Registrar = 'registrar';
     case Counselor = 'counselor';
     case Adviser = 'adviser';
     case Student = 'student';
@@ -18,6 +21,7 @@ enum UserRole: string
         return match ($this) {
             self::Admin => 'Division Administrator',
             self::Principal => 'School Principal',
+            self::Registrar => 'School Registrar',
             self::Counselor => 'School Guidance Associate',
             self::Adviser => 'Class Adviser',
             self::Student => 'Learner',
@@ -37,7 +41,7 @@ enum UserRole: string
      */
     public function isEmployee(): bool
     {
-        return in_array($this, [self::Principal, self::Counselor, self::Adviser], true);
+        return in_array($this, [self::Principal, self::Registrar, self::Counselor, self::Adviser], true);
     }
 
     /**
@@ -58,6 +62,7 @@ enum UserRole: string
     public static function principalManageable(): array
     {
         return [
+            self::Registrar,
             self::Counselor,
             self::Adviser,
             self::Student,
@@ -74,6 +79,71 @@ enum UserRole: string
         return array_map(
             static fn (self $role): string => $role->value,
             self::principalManageable(),
+        );
+    }
+
+    /**
+     * Roles that a school registrar is allowed to manage and assign.
+     *
+     * @return list<self>
+     */
+    public static function registrarManageable(): array
+    {
+        return [
+            self::Adviser,
+            self::Student,
+        ];
+    }
+
+    /**
+     * Role values that a school registrar is allowed to manage and assign.
+     *
+     * @return list<string>
+     */
+    public static function registrarManageableValues(): array
+    {
+        return array_map(
+            static fn (self $role): string => $role->value,
+            self::registrarManageable(),
+        );
+    }
+
+    /**
+     * Resolve roles that the given actor is permitted to assign and manage.
+     *
+     * @return list<self>
+     */
+    public static function manageableBy(?User $actor): array
+    {
+        if ($actor === null) {
+            return [];
+        }
+
+        if ($actor->isAdmin()) {
+            return self::cases();
+        }
+
+        if ($actor->isPrincipal()) {
+            return self::principalManageable();
+        }
+
+        if ($actor->isRegistrar()) {
+            return self::registrarManageable();
+        }
+
+        return [];
+    }
+
+    /**
+     * Resolve role values that the given actor is permitted to assign and manage.
+     *
+     * @return list<string>
+     */
+    public static function manageableValuesBy(?User $actor): array
+    {
+        return array_map(
+            static fn (self $role): string => $role->value,
+            self::manageableBy($actor),
         );
     }
 

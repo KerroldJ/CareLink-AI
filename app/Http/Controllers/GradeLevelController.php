@@ -174,7 +174,7 @@ class GradeLevelController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        if (! ($actor->isPrincipal() || $actor->isCounselor()) || ! $actor->can('academics.delete')) {
+        if (! $actor->canManageCampusAcademics() || ! $actor->can('academics.delete')) {
             abort(403);
         }
 

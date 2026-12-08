@@ -9,7 +9,9 @@ import {
     BookUser,
     Building2,
     CalendarCheck2,
+    CalendarClock,
     CheckCircle2,
+    ClipboardList,
     FolderKanban,
     GraduationCap,
     HeartHandshake,
@@ -45,6 +47,7 @@ import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { edit as editProfile } from '@/routes/profile';
 import { index as referralsIndex } from '@/routes/referrals';
 import { index as resourcesIndex } from '@/routes/resources';
+import { index as schedulesIndex } from '@/routes/schedules';
 import { checkIn as screeningsCheckIn } from '@/routes/screenings';
 import { edit as editSecurity } from '@/routes/security';
 import { index as tenantsIndex } from '@/routes/tenants';
@@ -136,7 +139,13 @@ type DashboardHighlights = {
 };
 
 type Props = {
-    role: 'admin' | 'principal' | 'counselor' | 'adviser' | 'student';
+    role:
+        | 'admin'
+        | 'principal'
+        | 'registrar'
+        | 'counselor'
+        | 'adviser'
+        | 'student';
     roleLabel: string;
     campus: DashboardCampus | null;
     stats: DashboardStats;
@@ -179,6 +188,7 @@ const firstName = computed(
 
 const isAdmin = computed(() => props.role === 'admin');
 const isPrincipal = computed(() => props.role === 'principal');
+const isRegistrar = computed(() => props.role === 'registrar');
 const isCounselor = computed(() => props.role === 'counselor');
 const isAdviser = computed(() => props.role === 'adviser');
 const isStudent = computed(() => props.role === 'student');
@@ -190,6 +200,10 @@ const subtitle = computed(() => {
 
     if (isPrincipal.value) {
         return 'Oversee your campus staff, enrolled learners, and academic structure.';
+    }
+
+    if (isRegistrar.value) {
+        return 'Manage campus teachers, class sections, timetables, and official learner rosters.';
     }
 
     if (isCounselor.value) {
@@ -209,6 +223,8 @@ function roleBadgeClass(role: string | null): string {
             return 'border-primary/25 bg-primary/10 text-primary';
         case 'principal':
             return 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+        case 'registrar':
+            return 'border-cyan-500/25 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300';
         case 'counselor':
             return 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300';
         case 'adviser':
@@ -242,6 +258,7 @@ function roleBadgeClass(role: string | null): string {
                         :class="roleBadgeClass(role)"
                     >
                         <ShieldCheck v-if="isPrincipal" class="size-3" />
+                        <ClipboardList v-else-if="isRegistrar" class="size-3" />
                         <HeartHandshake
                             v-else-if="isCounselor"
                             class="size-3"
@@ -301,6 +318,27 @@ function roleBadgeClass(role: string | null): string {
                         <Link :href="usersIndex()" class="gap-1.5">
                             <Users class="size-4" />
                             Manage Users
+                        </Link>
+                    </Button>
+                </template>
+
+                <template v-else-if="isRegistrar">
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="schedulesIndex()" class="gap-1.5">
+                            <CalendarClock class="size-4" />
+                            Timetables
+                        </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="gradeLevelsIndex()" class="gap-1.5">
+                            <Layers class="size-4" />
+                            Grades &amp; Sections
+                        </Link>
+                    </Button>
+                    <Button size="sm" as-child class="shadow-xs">
+                        <Link :href="usersIndex()" class="gap-1.5">
+                            <Users class="size-4" />
+                            Manage Teachers &amp; Learners
                         </Link>
                     </Button>
                 </template>
@@ -787,8 +825,8 @@ function roleBadgeClass(role: string | null): string {
             </div>
         </template>
 
-        <!-- PRINCIPAL & GUIDANCE COUNSELOR DASHBOARD -->
-        <template v-else-if="isPrincipal || isCounselor">
+        <!-- PRINCIPAL, REGISTRAR & GUIDANCE COUNSELOR DASHBOARD -->
+        <template v-else-if="isPrincipal || isRegistrar || isCounselor">
             <!-- KPI Row -->
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <template v-if="isPrincipal">

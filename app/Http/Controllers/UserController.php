@@ -141,16 +141,21 @@ class UserController extends Controller
             'stats' => [
                 'total' => (clone $baseScope)->count(),
                 'principals' => (clone $baseScope)->withRoleFilter(UserRole::Principal->value)->count(),
+                'registrars' => (clone $baseScope)->withRoleFilter(UserRole::Registrar->value)->count(),
                 'counselors' => (clone $baseScope)->withRoleFilter(UserRole::Counselor->value)->count(),
                 'advisers' => (clone $baseScope)->withRoleFilter(UserRole::Adviser->value)->count(),
                 'students' => (clone $baseScope)->withRoleFilter(UserRole::Student->value)->count(),
             ],
-            'assignableRoles' => $isAdmin
-                ? UserRole::options()
-                : UserRole::options(UserRole::principalManageable()),
+            'assignableRoles' => UserRole::options(UserRole::manageableBy($actor)),
             'filterRoles' => $isAdmin
                 ? UserRole::options()
-                : UserRole::options([UserRole::Principal, UserRole::Counselor, UserRole::Adviser, UserRole::Student]),
+                : UserRole::options([
+                    UserRole::Principal,
+                    UserRole::Registrar,
+                    UserRole::Counselor,
+                    UserRole::Adviser,
+                    UserRole::Student,
+                ]),
             'campuses' => $campuses,
             'gradeLevels' => $gradeLevels,
             'canSelectCampus' => $isAdmin,

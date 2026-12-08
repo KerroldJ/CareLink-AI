@@ -45,6 +45,10 @@ class DashboardController extends Controller
             return Inertia::render('Dashboard', $this->principalPayload($actor, $role, $roleLabel));
         }
 
+        if ($actor->isRegistrar()) {
+            return Inertia::render('Dashboard', $this->registrarPayload($actor, $role, $roleLabel));
+        }
+
         if ($actor->isCounselor()) {
             return Inertia::render('Dashboard', $this->counselorPayload($actor, $role, $roleLabel));
         }
@@ -194,6 +198,70 @@ class DashboardController extends Controller
                 'total_screenings' => ScreeningSubmission::query()->where('tenant_id', $actor->tenant_id)->count(),
                 'open_cases' => GuidanceCase::query()->where('tenant_id', $actor->tenant_id)->whereIn('status', CaseStatus::openValues())->count(),
                 'appointments_completed' => GuidanceAppointment::query()->where('tenant_id', $actor->tenant_id)->where('status', AppointmentStatus::Completed->value)->count(),
+                'unreviewed_triage' => 0,
+                'urgent_triage' => 0,
+                'upcoming_appointments' => 0,
+                'pending_referrals' => 0,
+            ],
+            'upcomingPasses' => [],
+            'learnerHub' => null,
+        ];
+    }
+
+    /**
+     * Build non-confidential campus academic & roster dashboard data for a school registrar.
+     *
+     * @return array<string, mixed>
+     */
+    private function registrarPayload(User $actor, string $role, string $roleLabel): array
+    {
+        $campusUsers = User::query()->visibleTo($actor);
+        $totalUsers = (clone $campusUsers)->count();
+        $advisers = (clone $campusUsers)->withRoleFilter(UserRole::Adviser->value)->count();
+        $students = (clone $campusUsers)->withRoleFilter(UserRole::Student->value)->count();
+        $assignedStudents = (clone $campusUsers)
+            ->withRoleFilter(UserRole::Student->value)
+            ->whereNotNull('grade_level_id')
+            ->whereNotNull('section_id')
+            ->count();
+
+        $gradeLevelsCount = GradeLevel::query()->visibleTo($actor)->count();
+        $sectionsCount = Section::query()->visibleTo($actor)->count();
+
+        $recentUsers = (clone $campusUsers)
+            ->with(['tenant:id,name,code', 'roles:id,name'])
+            ->latest()
+            ->limit(5)
+            ->get()
+            ->map(fn (User $user): array => $this->formatRecentUser($user))
+            ->values()
+            ->all();
+
+        return [
+            'role' => $role,
+            'roleLabel' => $roleLabel,
+            'campus' => $this->formatCampus($actor->tenant),
+            'stats' => [
+                'campuses_total' => 0,
+                'campuses_active' => 0,
+                'campuses_inactive' => 0,
+                'users_total' => $totalUsers,
+                'principals' => 0,
+                'counselors' => $advisers,
+                'students' => $students,
+                'assigned_students' => $assignedStudents,
+                'unassigned_students' => max(0, $students - $assignedStudents),
+                'grade_levels' => $gradeLevelsCount,
+                'sections' => $sectionsCount,
+            ],
+            'campusesOverview' => [],
+            'academicOverview' => $this->academicOverviewFor($actor),
+            'recentUsers' => $recentUsers,
+            'highlights' => [
+                'open_severe_alerts' => 0,
+                'total_screenings' => 0,
+                'open_cases' => 0,
+                'appointments_completed' => 0,
                 'unreviewed_triage' => 0,
                 'urgent_triage' => 0,
                 'upcoming_appointments' => 0,

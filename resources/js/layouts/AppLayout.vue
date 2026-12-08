@@ -17,7 +17,7 @@ const useFloatingDockLayout = computed<boolean>(() => {
     return (
         (roles.includes('student') || roles.includes('adviser')) &&
         !roles.some((role) =>
-            ['admin', 'principal', 'counselor'].includes(role),
+            ['admin', 'principal', 'registrar', 'counselor'].includes(role),
         )
     );
 });

@@ -97,6 +97,17 @@ class TenantAccountSeeder extends Seeder
             ],
         );
 
+        $this->seedCampusUser(
+            email: 'registrar@carelink.edu',
+            role: UserRole::Registrar,
+            attributes: [
+                'tenant_id' => $tenant->getKey(),
+                'name' => 'School Registrar',
+                'employee_id' => 'EMP-2026-0004',
+                'password' => 'password',
+            ],
+        );
+
         $counselor = $this->seedCampusUser(
             email: 'counselor@carelink.edu',
             role: UserRole::Counselor,

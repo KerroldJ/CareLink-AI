@@ -34,11 +34,11 @@ class SectionPolicy
     }
 
     /**
-     * Determine whether the actor is a campus principal or guidance counselor with the given permission.
+     * Determine whether the actor is campus staff authorized for academic management with the given permission.
      */
     private function canManageCampusAcademics(User $actor, string $permission): bool
     {
-        return ($actor->isPrincipal() || $actor->isCounselor())
+        return $actor->canManageCampusAcademics()
             && $actor->tenant_id !== null
             && $actor->can($permission);
     }

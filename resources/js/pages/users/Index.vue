@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     BookUser,
     Building2,
+    ClipboardList,
     Globe,
     GraduationCap,
     HeartHandshake,
@@ -93,6 +94,7 @@ type Props = {
     stats: {
         total: number;
         principals: number;
+        registrars?: number;
         counselors: number;
         advisers?: number;
         students: number;
@@ -114,7 +116,9 @@ const canManageAcademics = computed(() => {
     const permissions = authUser.value?.permissions ?? [];
 
     return (
-        (roles.includes('principal') || roles.includes('counselor')) &&
+        (roles.includes('principal') ||
+            roles.includes('registrar') ||
+            roles.includes('counselor')) &&
         permissions.includes('academics.view')
     );
 });
@@ -171,6 +175,8 @@ function roleBadgeClasses(role: string | null): string {
             return 'border-indigo-500/25 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300';
         case 'principal':
             return 'border-sky-500/25 bg-sky-500/12 text-sky-700 dark:text-sky-300';
+        case 'registrar':
+            return 'border-cyan-500/25 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300';
         case 'counselor':
             return 'border-violet-500/25 bg-violet-500/12 text-violet-700 dark:text-violet-300';
         case 'adviser':
@@ -188,6 +194,8 @@ function roleIcon(role: string) {
             return Shield;
         case 'principal':
             return ShieldCheck;
+        case 'registrar':
+            return ClipboardList;
         case 'counselor':
             return HeartHandshake;
         case 'adviser':
@@ -223,12 +231,22 @@ const selectedRoleRequiresCampus = computed(() => {
 });
 
 const isStudentRoleSelected = computed(() => userForm.role === 'student');
-const isEmployeeRoleSelected = computed(
-    () =>
+const isEmployeeRoleSelected = computed(() => {
+    const matched = props.assignableRoles.find(
+        (item) => item.value === userForm.role,
+    );
+
+    if (matched) {
+        return matched.is_employee;
+    }
+
+    return (
         userForm.role === 'principal' ||
+        userForm.role === 'registrar' ||
         userForm.role === 'counselor' ||
-        userForm.role === 'adviser',
-);
+        userForm.role === 'adviser'
+    );
+});
 
 const availableGradeLevels = computed(() => {
     if (!userForm.tenant_id) {
@@ -415,8 +433,8 @@ function confirmDelete(): void {
                 <p class="text-sm text-muted-foreground">
                     {{
                         canSelectCampus
-                            ? 'Manage school principals, guidance associates, class advisers, learners, and division administrators across campuses.'
-                            : 'Manage guidance associates, class advisers, and learners within your school campus.'
+                            ? 'Manage school principals, registrars, guidance associates, class advisers, learners, and division administrators across campuses.'
+                            : 'Manage authorized school personnel, class advisers, and learners within your school campus.'
                     }}
                 </p>
             </div>

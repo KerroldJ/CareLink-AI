@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
+use App\Http\Requests\Records\StoreAdvisoryLearnerRequest;
 use App\Http\Requests\Records\UpdateLearnerProfileRequest;
 use App\Models\ClassSchedule;
 use App\Models\ConsultationSession;
@@ -13,6 +14,7 @@ use App\Models\Section;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -121,9 +123,25 @@ class LearnerRecordController extends Controller
             ->whereHas('learnerProfile', fn ($q) => $q->whereNotNull('parental_consent_signed_at'))
             ->count();
 
+        $advisorySections = $isAdviser
+            ? $actor->advisorySections()
+                ->with('gradeLevel:id,name')
+                ->orderBy('name')
+                ->get(['id', 'grade_level_id', 'name'])
+                ->map(fn (Section $section): array => [
+                    'id' => $section->id,
+                    'grade_level_name' => $section->gradeLevel->name,
+                    'section_name' => $section->name,
+                    'label' => "{$section->gradeLevel->name} · {$section->name}",
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return Inertia::render('records/Index', [
             'learners' => $learners,
             'gradeLevels' => $gradeLevels,
+            'advisorySections' => $advisorySections,
             'filters' => [
                 'search' => $search,
                 'grade_level_id' => $rawGradeId !== '' ? $rawGradeId : 'all',
@@ -134,10 +152,59 @@ class LearnerRecordController extends Controller
                 'profiles_completed' => $profilesCompleted,
                 'consented_learners' => $consentedLearners,
             ],
-            'canManageProfiles' => ($actor->isPrincipal() || $actor->isCounselor()) && $actor->can('records.manage'),
+            'canManageProfiles' => $actor->canManageCampusAcademics() && $actor->can('records.manage'),
+            'canEnrollAdvisoryLearners' => $isAdviser && $advisorySections !== [],
             'canViewConfidentialNotes' => $actor->isCounselor() && $actor->can('notes.confidential.view'),
             'isAdviserScope' => $isAdviser,
         ]);
+    }
+
+    /**
+     * Enroll a new learner directly into one of the acting adviser's assigned sections.
+     * The learner is bound permanently to the class section so adviser reassignments keep the class intact.
+     */
+    public function storeLearner(StoreAdvisoryLearnerRequest $request): RedirectResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $validated = $request->validated();
+
+        /** @var Section $section */
+        $section = Section::query()
+            ->where('tenant_id', $actor->tenant_id)
+            ->where('adviser_id', $actor->getKey())
+            ->with('gradeLevel:id,name')
+            ->findOrFail((int) $validated['section_id']);
+
+        $learner = DB::transaction(function () use ($actor, $section, $validated): User {
+            $learner = User::query()->create([
+                'tenant_id' => $actor->tenant_id,
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'student_id_number' => $validated['student_id_number'],
+                'grade_level_id' => $section->grade_level_id,
+                'section_id' => $section->getKey(),
+                'grade_level' => $section->gradeLevel->name,
+                'section' => $section->name,
+                'password' => $validated['password'],
+            ]);
+
+            $learner->forceFill(['email_verified_at' => now()])->save();
+            $learner->syncRoles([UserRole::Student->value]);
+
+            return $learner;
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Learner ":name" enrolled in :grade · :section.', [
+                'name' => $learner->name,
+                'grade' => $section->gradeLevel->name,
+                'section' => $section->name,
+            ]),
+        ]);
+
+        return back();
     }
 
     /**
@@ -148,7 +215,7 @@ class LearnerRecordController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        if (! ($actor->isPrincipal() || $actor->isCounselor() || $actor->isAdviser()) || ! $actor->can('records.view')) {
+        if (! ($actor->canManageCampusAcademics() || $actor->isAdviser()) || ! $actor->can('records.view')) {
             abort(403);
         }
 
@@ -282,7 +349,7 @@ class LearnerRecordController extends Controller
             ],
             'timetable' => $timetable,
             'upcomingActivities' => $upcomingActivities,
-            'canManageProfile' => ($actor->isPrincipal() || $actor->isCounselor()) && $actor->can('records.manage'),
+            'canManageProfile' => $actor->canManageCampusAcademics() && $actor->can('records.manage'),
             'canViewConfidentialNotes' => $canViewConfidentialNotes,
             'confidentialNotes' => $confidentialNotes,
         ]);

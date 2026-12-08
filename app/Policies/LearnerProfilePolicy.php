@@ -11,7 +11,7 @@ class LearnerProfilePolicy
      */
     public function viewAny(User $actor): bool
     {
-        return ($actor->isPrincipal() || $actor->isCounselor() || $actor->isAdviser())
+        return ($actor->canManageCampusAcademics() || $actor->isAdviser())
             && $actor->tenant_id !== null
             && $actor->can('records.view');
     }
@@ -42,7 +42,7 @@ class LearnerProfilePolicy
      */
     public function update(User $actor, User $learner): bool
     {
-        return ($actor->isPrincipal() || $actor->isCounselor())
+        return $actor->canManageCampusAcademics()
             && $actor->tenant_id !== null
             && $actor->can('records.manage')
             && $learner->isStudent()

@@ -171,7 +171,7 @@ class ClassScheduleController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        if (! ($actor->isPrincipal() || $actor->isCounselor()) || ! $actor->can('schedules.manage')) {
+        if (! $actor->canManageCampusAcademics() || ! $actor->can('schedules.manage')) {
             abort(403);
         }
 

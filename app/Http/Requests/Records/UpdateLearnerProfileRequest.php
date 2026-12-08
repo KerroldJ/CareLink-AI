@@ -22,7 +22,7 @@ class UpdateLearnerProfileRequest extends FormRequest
         if (
             $actor === null
             || $learner === null
-            || ! ($actor->isPrincipal() || $actor->isCounselor())
+            || ! $actor->canManageCampusAcademics()
             || ! $actor->can('records.manage')
         ) {
             return false;

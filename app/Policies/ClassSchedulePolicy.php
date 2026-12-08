@@ -42,11 +42,11 @@ class ClassSchedulePolicy
     }
 
     /**
-     * Determine whether the actor is a principal or guidance associate with schedules.manage permission.
+     * Determine whether the actor is authorized campus staff with schedules.manage permission.
      */
     private function canManageCampusSchedules(User $actor): bool
     {
-        return ($actor->isPrincipal() || $actor->isCounselor())
+        return $actor->canManageCampusAcademics()
             && $actor->tenant_id !== null
             && $actor->can('schedules.manage');
     }

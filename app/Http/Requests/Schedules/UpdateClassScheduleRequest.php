@@ -22,7 +22,7 @@ class UpdateClassScheduleRequest extends FormRequest
         if (
             $actor === null
             || $schedule === null
-            || ! ($actor->isPrincipal() || $actor->isCounselor())
+            || ! $actor->canManageCampusAcademics()
             || ! $actor->can('schedules.manage')
         ) {
             return false;

@@ -63,7 +63,15 @@ class UserPolicy
             return false;
         }
 
-        return ! $target->isAdmin() && ! $target->isPrincipal();
+        if ($actor->isPrincipal()) {
+            return ! $target->isAdmin() && ! $target->isPrincipal();
+        }
+
+        if ($actor->isRegistrar()) {
+            return $target->isAdviser() || $target->isStudent();
+        }
+
+        return false;
     }
 
     /**
@@ -87,6 +95,14 @@ class UserPolicy
             return false;
         }
 
-        return ! $target->isAdmin() && ! $target->isPrincipal();
+        if ($actor->isPrincipal()) {
+            return ! $target->isAdmin() && ! $target->isPrincipal();
+        }
+
+        if ($actor->isRegistrar()) {
+            return $target->isAdviser() || $target->isStudent();
+        }
+
+        return false;
     }
 }

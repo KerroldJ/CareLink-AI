@@ -24,7 +24,7 @@ class UpdateSchoolActivityRequest extends FormRequest
         if (
             $actor === null
             || $activity === null
-            || ! ($actor->isPrincipal() || $actor->isCounselor())
+            || ! $actor->canManageCampusAcademics()
             || ! $actor->can('schedules.manage')
         ) {
             return false;

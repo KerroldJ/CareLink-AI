@@ -22,7 +22,7 @@ class UpdateGradeLevelRequest extends FormRequest
         if (
             $actor === null
             || $gradeLevel === null
-            || ! ($actor->isPrincipal() || $actor->isCounselor())
+            || ! $actor->canManageCampusAcademics()
             || ! $actor->can('academics.update')
         ) {
             return false;

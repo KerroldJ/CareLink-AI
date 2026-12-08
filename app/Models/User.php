@@ -140,11 +140,27 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Determine whether the user is a school registrar (administrative officer / secretary).
+     */
+    public function isRegistrar(): bool
+    {
+        return $this->hasRole(UserRole::Registrar->value);
+    }
+
+    /**
      * Determine whether the user is a school guidance associate (counselor).
      */
     public function isCounselor(): bool
     {
         return $this->hasRole(UserRole::Counselor->value);
+    }
+
+    /**
+     * Determine whether the user is campus staff authorized for academic & non-clinical records administration.
+     */
+    public function canManageCampusAcademics(): bool
+    {
+        return $this->isPrincipal() || $this->isRegistrar() || $this->isCounselor();
     }
 
     /**

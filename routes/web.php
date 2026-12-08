@@ -57,6 +57,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('learner-records', [LearnerRecordController::class, 'index'])
         ->name('learner-records.index');
+    Route::post('learner-records/students', [LearnerRecordController::class, 'storeLearner'])
+        ->name('learner-records.students.store');
     Route::get('learner-records/{learner}', [LearnerRecordController::class, 'show'])
         ->name('learner-records.show');
     Route::put('learner-records/{learner}/profile', [LearnerRecordController::class, 'updateProfile'])

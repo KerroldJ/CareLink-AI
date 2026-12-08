@@ -61,21 +61,25 @@ const isPrincipalOrCounselor = computed(
         roles.value.includes('principal') || roles.value.includes('counselor'),
 );
 
+const isCampusAcademicStaff = computed(
+    () => isPrincipalOrCounselor.value || roles.value.includes('registrar'),
+);
+
 const canViewAcademics = computed(
     () =>
-        isPrincipalOrCounselor.value &&
+        isCampusAcademicStaff.value &&
         permissions.value.includes('academics.view'),
 );
 
 const canManageSchedules = computed(
     () =>
-        isPrincipalOrCounselor.value &&
+        isCampusAcademicStaff.value &&
         permissions.value.includes('schedules.manage'),
 );
 
 const canViewLearnerRecords = computed(
     () =>
-        (isPrincipalOrCounselor.value || roles.value.includes('adviser')) &&
+        (isCampusAcademicStaff.value || roles.value.includes('adviser')) &&
         permissions.value.includes('records.view'),
 );
 

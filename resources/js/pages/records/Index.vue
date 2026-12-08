@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowRight,
     CheckCircle2,
@@ -8,10 +8,13 @@ import {
     Lock,
     Search,
     Shield,
+    UserPlus,
     X,
 } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
+import InputError from '@/components/InputError.vue';
+import PasswordInput from '@/components/PasswordInput.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,7 +25,16 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -30,11 +42,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { getInitials } from '@/composables/useInitials';
 import {
     index as learnerRecordsIndex,
     show as learnerRecordsShow,
 } from '@/routes/learner-records';
+import { store as storeAdvisoryLearner } from '@/routes/learner-records/students';
 import type { Paginated } from '@/types';
 
 defineOptions({
@@ -72,9 +86,17 @@ type GradeFilterOption = {
     sections: { id: number; name: string }[];
 };
 
+type AdvisorySectionOption = {
+    id: number;
+    grade_level_name: string;
+    section_name: string;
+    label: string;
+};
+
 type Props = {
     learners: Paginated<LearnerSummary>;
     gradeLevels: GradeFilterOption[];
+    advisorySections: AdvisorySectionOption[];
     filters: {
         search: string;
         grade_level_id: string;
@@ -86,11 +108,52 @@ type Props = {
         consented_learners: number;
     };
     canManageProfiles: boolean;
+    canEnrollAdvisoryLearners: boolean;
     canViewConfidentialNotes: boolean;
     isAdviserScope: boolean;
 };
 
 const props = defineProps<Props>();
+
+const isEnrollDialogOpen = ref(false);
+
+const enrollForm = useForm({
+    name: '',
+    email: '',
+    student_id_number: '',
+    section_id:
+        props.advisorySections.length > 0
+            ? String(props.advisorySections[0].id)
+            : '',
+    password: '',
+    password_confirmation: '',
+});
+
+function openEnrollDialog(): void {
+    enrollForm.clearErrors();
+
+    if (!enrollForm.section_id && props.advisorySections.length > 0) {
+        enrollForm.section_id = String(props.advisorySections[0].id);
+    }
+
+    isEnrollDialogOpen.value = true;
+}
+
+function submitEnrollLearner(): void {
+    enrollForm.post(storeAdvisoryLearner().url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            isEnrollDialogOpen.value = false;
+            enrollForm.reset(
+                'name',
+                'email',
+                'student_id_number',
+                'password',
+                'password_confirmation',
+            );
+        },
+    });
+}
 
 const search = ref(props.filters.search);
 const gradeFilter = ref(props.filters.grade_level_id || 'all');
@@ -191,11 +254,21 @@ function resetFilters(): void {
                 <p class="text-sm text-muted-foreground">
                     {{
                         isAdviserScope
-                            ? 'View learners enrolled in your assigned advisory section(s).'
+                            ? 'View and enroll learners in your assigned advisory section(s).'
                             : 'Centralized campus learner directory, digital profiles, guardian details, and timetables.'
                     }}
                 </p>
             </div>
+
+            <Button
+                v-if="canEnrollAdvisoryLearners"
+                class="w-fit gap-2 shadow-xs"
+                @click="openEnrollDialog"
+                data-test="enroll-advisory-learner-button"
+            >
+                <UserPlus class="size-4" />
+                Enroll Learner
+            </Button>
         </div>
 
         <!-- KPI Summary Cards -->
@@ -480,5 +553,153 @@ function resetFilters(): void {
                 </div>
             </CardContent>
         </Card>
+
+        <!-- Advisory Section Learner Enrollment Dialog -->
+        <Dialog v-model:open="isEnrollDialogOpen">
+            <DialogContent
+                class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+                @open-auto-focus.prevent
+            >
+                <DialogHeader
+                    class="border-b border-border/70 px-6 py-5 pr-12 text-left"
+                >
+                    <DialogTitle class="flex items-center gap-2">
+                        <UserPlus class="size-4 text-primary" />
+                        Enroll Learner into Advisory Class
+                    </DialogTitle>
+                    <DialogDescription>
+                        Learners enrolled here remain permanently assigned to
+                        this class section even if the class adviser changes.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form
+                    class="flex min-h-0 flex-1 flex-col"
+                    @submit.prevent="submitEnrollLearner"
+                >
+                    <div
+                        class="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5"
+                    >
+                        <div class="flex flex-col gap-2">
+                            <Label>Advisory Section</Label>
+                            <Select v-model="enrollForm.section_id">
+                                <SelectTrigger class="h-10 w-full">
+                                    <SelectValue
+                                        placeholder="Select your advisory section"
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="section in advisorySections"
+                                        :key="section.id"
+                                        :value="String(section.id)"
+                                    >
+                                        {{ section.label }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError
+                                :message="enrollForm.errors.section_id"
+                            />
+                        </div>
+
+                        <div class="flex flex-col gap-2">
+                            <Label for="advisory-learner-name">Full Name</Label>
+                            <Input
+                                id="advisory-learner-name"
+                                v-model="enrollForm.name"
+                                required
+                                placeholder="e.g., Maria Clara Santos"
+                            />
+                            <InputError :message="enrollForm.errors.name" />
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="flex flex-col gap-2">
+                                <Label for="advisory-learner-email">
+                                    Email Address
+                                </Label>
+                                <Input
+                                    id="advisory-learner-email"
+                                    v-model="enrollForm.email"
+                                    type="email"
+                                    required
+                                    placeholder="learner@school.edu.ph"
+                                />
+                                <InputError
+                                    :message="enrollForm.errors.email"
+                                />
+                            </div>
+
+                            <div class="flex flex-col gap-2">
+                                <Label for="advisory-learner-id">
+                                    Student ID / LRN
+                                </Label>
+                                <Input
+                                    id="advisory-learner-id"
+                                    v-model="enrollForm.student_id_number"
+                                    required
+                                    placeholder="e.g., 2026-00125"
+                                />
+                                <InputError
+                                    :message="
+                                        enrollForm.errors.student_id_number
+                                    "
+                                />
+                            </div>
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="flex flex-col gap-2">
+                                <Label for="advisory-learner-password">
+                                    Initial Password
+                                </Label>
+                                <PasswordInput
+                                    id="advisory-learner-password"
+                                    v-model="enrollForm.password"
+                                    required
+                                    autocomplete="new-password"
+                                />
+                                <InputError
+                                    :message="enrollForm.errors.password"
+                                />
+                            </div>
+
+                            <div class="flex flex-col gap-2">
+                                <Label for="advisory-learner-password-confirm">
+                                    Confirm Password
+                                </Label>
+                                <PasswordInput
+                                    id="advisory-learner-password-confirm"
+                                    v-model="enrollForm.password_confirmation"
+                                    required
+                                    autocomplete="new-password"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <DialogFooter
+                        class="mt-0 flex-row items-center justify-end gap-2 border-t border-border/70 bg-muted/20 px-6 py-4"
+                    >
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="isEnrollDialogOpen = false"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            :disabled="enrollForm.processing"
+                            data-test="submit-enroll-advisory-learner"
+                        >
+                            <Spinner v-if="enrollForm.processing" />
+                            Enroll Learner
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
