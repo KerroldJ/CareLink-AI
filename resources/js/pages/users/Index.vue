@@ -934,7 +934,11 @@ function confirmDelete(): void {
                         <p
                             class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
                         >
-                            1. Role &amp; School Campus
+                            {{
+                                canSelectCampus
+                                    ? '1. Role & School Campus'
+                                    : '1. Account Role'
+                            }}
                         </p>
 
                         <div class="flex flex-col gap-2">
@@ -990,27 +994,6 @@ function confirmDelete(): void {
                                 :invalid="Boolean(userForm.errors.tenant_id)"
                             />
                             <InputError :message="userForm.errors.tenant_id" />
-                        </div>
-
-                        <div
-                            v-else-if="!canSelectCampus && currentTenant"
-                            class="flex items-center gap-2.5 rounded-xl border border-border/80 bg-muted/35 px-3.5 py-2.5 text-sm"
-                        >
-                            <Building2 class="size-4 shrink-0 text-primary" />
-                            <div class="flex min-w-0 flex-col leading-tight">
-                                <span
-                                    class="text-[11px] font-medium text-muted-foreground"
-                                >
-                                    Assigned School Campus
-                                </span>
-                                <span
-                                    class="truncate font-medium text-foreground"
-                                >
-                                    {{ currentTenant.name }} ({{
-                                        currentTenant.code
-                                    }})
-                                </span>
-                            </div>
                         </div>
 
                         <div
