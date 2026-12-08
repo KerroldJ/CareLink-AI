@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             ScreeningInstrumentSeeder::class,
             AdminUserSeeder::class,
             TenantAccountSeeder::class,
+            SdoCotabatoDemoSeeder::class,
         ]);
     }
 }

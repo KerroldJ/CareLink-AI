@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\UserRole;
 use App\Http\Requests\Records\UpdateLearnerProfileRequest;
 use App\Models\ClassSchedule;
+use App\Models\ConsultationSession;
 use App\Models\GradeLevel;
 use App\Models\LearnerProfile;
 use App\Models\SchoolActivity;
@@ -219,6 +220,29 @@ class LearnerRecordController extends Controller
 
         $canViewConfidentialNotes = $actor->isCounselor() && $actor->can('notes.confidential.view');
 
+        $confidentialNotes = $canViewConfidentialNotes
+            ? ConsultationSession::query()
+                ->where('tenant_id', $learner->tenant_id)
+                ->whereHas('guidanceCase', fn ($q) => $q->where('learner_id', $learner->getKey()))
+                ->with(['counselor:id,name', 'guidanceCase:id,case_code'])
+                ->orderByDesc('conducted_at')
+                ->limit(10)
+                ->get()
+                ->map(fn (ConsultationSession $session): array => [
+                    'id' => $session->id,
+                    'case_id' => $session->guidance_case_id,
+                    'case_code' => $session->guidanceCase->case_code,
+                    'counselor_name' => $session->counselor->name,
+                    'conducted_at_display' => $session->conducted_at->format('M j, Y g:i A'),
+                    'duration_minutes' => $session->duration_minutes,
+                    'modality_label' => $session->modality->label(),
+                    'session_notes' => $session->session_notes,
+                    'assessment_summary' => $session->assessment_summary,
+                ])
+                ->values()
+                ->all()
+            : null;
+
         return Inertia::render('records/Show', [
             'learner' => [
                 'id' => $learner->id,
@@ -260,7 +284,7 @@ class LearnerRecordController extends Controller
             'upcomingActivities' => $upcomingActivities,
             'canManageProfile' => ($actor->isPrincipal() || $actor->isCounselor()) && $actor->can('records.manage'),
             'canViewConfidentialNotes' => $canViewConfidentialNotes,
-            'confidentialNotes' => $canViewConfidentialNotes ? [] : null,
+            'confidentialNotes' => $confidentialNotes,
         ]);
     }
 

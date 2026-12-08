@@ -1,14 +1,22 @@
 <?php
 
 use App\Http\Controllers\ActiveTenantController;
+use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\ClassScheduleController;
 use App\Http\Controllers\CounselorAvailabilityController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExcusePassController;
 use App\Http\Controllers\GradeLevelController;
+use App\Http\Controllers\GuidanceAppointmentController;
+use App\Http\Controllers\GuidanceCaseController;
+use App\Http\Controllers\GuidanceReferralController;
 use App\Http\Controllers\LearnerRecordController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\SchoolActivityController;
 use App\Http\Controllers\ScreeningController;
 use App\Http\Controllers\SectionController;
+use App\Http\Controllers\SelfHelpResourceController;
 use App\Http\Controllers\SevereCaseAlertController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\TriageQueueController;
@@ -81,6 +89,61 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('alerts.index');
     Route::post('alerts/{alert}/acknowledge', [SevereCaseAlertController::class, 'acknowledge'])
         ->name('alerts.acknowledge');
+
+    Route::get('appointments', [GuidanceAppointmentController::class, 'index'])
+        ->name('appointments.index');
+    Route::post('appointments/suggest', [GuidanceAppointmentController::class, 'suggest'])
+        ->name('appointments.suggest');
+    Route::post('appointments', [GuidanceAppointmentController::class, 'store'])
+        ->name('appointments.store');
+    Route::patch('appointments/{appointment}/status', [GuidanceAppointmentController::class, 'updateStatus'])
+        ->name('appointments.status.update');
+
+    Route::get('excuse-passes', [ExcusePassController::class, 'index'])
+        ->name('excuse-passes.index');
+
+    Route::get('cases', [GuidanceCaseController::class, 'index'])
+        ->name('cases.index');
+    Route::post('cases', [GuidanceCaseController::class, 'store'])
+        ->name('cases.store');
+    Route::get('cases/{guidance_case}', [GuidanceCaseController::class, 'show'])
+        ->name('cases.show');
+    Route::patch('cases/{guidance_case}/status', [GuidanceCaseController::class, 'transitionStatus'])
+        ->name('cases.status.update');
+    Route::post('cases/{guidance_case}/sessions', [GuidanceCaseController::class, 'storeSession'])
+        ->name('cases.sessions.store');
+    Route::post('cases/{guidance_case}/interventions', [GuidanceCaseController::class, 'storeIntervention'])
+        ->name('cases.interventions.store');
+    Route::patch('cases/{guidance_case}/interventions/{intervention}', [GuidanceCaseController::class, 'updateIntervention'])
+        ->name('cases.interventions.update');
+
+    Route::get('referrals', [GuidanceReferralController::class, 'index'])
+        ->name('referrals.index');
+    Route::post('referrals', [GuidanceReferralController::class, 'store'])
+        ->name('referrals.store');
+    Route::patch('referrals/{referral}/status', [GuidanceReferralController::class, 'updateStatus'])
+        ->name('referrals.status.update');
+
+    Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])
+        ->name('notifications.read-all');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])
+        ->name('notifications.read');
+
+    Route::get('analytics', [AnalyticsController::class, 'index'])
+        ->name('analytics.index');
+    Route::get('analytics/export/csv', [ReportExportController::class, 'exportCsv'])
+        ->name('analytics.export.csv');
+    Route::get('analytics/export/pdf', [ReportExportController::class, 'exportPdf'])
+        ->name('analytics.export.pdf');
+
+    Route::get('resources', [SelfHelpResourceController::class, 'index'])
+        ->name('resources.index');
+    Route::post('resources', [SelfHelpResourceController::class, 'store'])
+        ->name('resources.store');
+    Route::put('resources/{resource}', [SelfHelpResourceController::class, 'update'])
+        ->name('resources.update');
+    Route::delete('resources/{resource}', [SelfHelpResourceController::class, 'destroy'])
+        ->name('resources.destroy');
 
     Route::resource('users', UserController::class)
         ->only(['index', 'store', 'update', 'destroy']);

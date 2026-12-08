@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Tenant;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -92,6 +93,28 @@ class HandleInertiaRequests extends Middleware
                     : [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'notifications' => $user !== null
+                ? [
+                    'unreadCount' => $user->unreadNotifications()->count(),
+                    'items' => $user->notifications()
+                        ->latest()
+                        ->limit(6)
+                        ->get()
+                        ->map(fn (DatabaseNotification $notification): array => [
+                            'id' => $notification->id,
+                            'title' => (string) ($notification->data['title'] ?? 'Notification'),
+                            'message' => (string) ($notification->data['message'] ?? ''),
+                            'category' => (string) ($notification->data['category'] ?? 'general'),
+                            'read_at' => $notification->read_at?->toIso8601String(),
+                            'created_at_human' => $notification->created_at?->diffForHumans(),
+                        ])
+                        ->values()
+                        ->all(),
+                ]
+                : [
+                    'unreadCount' => 0,
+                    'items' => [],
+                ],
         ];
     }
 }

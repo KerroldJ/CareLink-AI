@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
+    AlertTriangle,
     ArrowRight,
+    BarChart3,
+    BookHeart,
     BookOpen,
     BookUser,
     Building2,
+    CalendarCheck2,
     CheckCircle2,
+    FolderKanban,
     GraduationCap,
     HeartHandshake,
     IdCard,
     Layers,
+    Share2,
     Shield,
     ShieldCheck,
+    Sparkles,
+    Ticket,
     UserCheck,
     Users,
 } from '@lucide/vue';
@@ -28,10 +36,19 @@ import {
 } from '@/components/ui/card';
 import { getInitials } from '@/composables/useInitials';
 import { dashboard } from '@/routes';
+import { index as alertsIndex } from '@/routes/alerts';
+import { index as analyticsIndex } from '@/routes/analytics';
+import { index as appointmentsIndex } from '@/routes/appointments';
+import { index as casesIndex } from '@/routes/cases';
+import { index as excusePassesIndex } from '@/routes/excuse-passes';
 import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { edit as editProfile } from '@/routes/profile';
+import { index as referralsIndex } from '@/routes/referrals';
+import { index as resourcesIndex } from '@/routes/resources';
+import { checkIn as screeningsCheckIn } from '@/routes/screenings';
 import { edit as editSecurity } from '@/routes/security';
 import { index as tenantsIndex } from '@/routes/tenants';
+import { index as triageIndex } from '@/routes/triage';
 import { index as usersIndex } from '@/routes/users';
 
 defineOptions({
@@ -107,6 +124,17 @@ type DashboardStats = {
     sections: number;
 };
 
+type DashboardHighlights = {
+    open_severe_alerts: number;
+    total_screenings: number;
+    open_cases: number;
+    appointments_completed: number;
+    unreviewed_triage: number;
+    urgent_triage: number;
+    upcoming_appointments: number;
+    pending_referrals: number;
+};
+
 type Props = {
     role: 'admin' | 'principal' | 'counselor' | 'adviser' | 'student';
     roleLabel: string;
@@ -115,6 +143,30 @@ type Props = {
     campusesOverview: CampusOverviewItem[];
     academicOverview: AcademicOverviewItem[];
     recentUsers: RecentUserItem[];
+    highlights?: DashboardHighlights;
+    upcomingPasses?: {
+        id: number;
+        excuse_pass_code: string;
+        learner_name: string;
+        date_display: string;
+        time_display: string;
+    }[];
+    learnerHub?: {
+        upcomingAppointments: {
+            id: number;
+            date_display: string;
+            time_display: string;
+            location: string;
+            excuse_pass_code: string;
+            counselor_name: string;
+        }[];
+        featuredResources: {
+            id: number;
+            title: string;
+            summary: string;
+            reading_minutes: number;
+        }[];
+    } | null;
 };
 
 const props = defineProps<Props>();
@@ -213,6 +265,12 @@ function roleBadgeClass(role: string | null): string {
             <div class="flex flex-wrap items-center gap-2">
                 <template v-if="isAdmin">
                     <Button variant="outline" size="sm" as-child>
+                        <Link :href="analyticsIndex()" class="gap-1.5">
+                            <BarChart3 class="size-4" />
+                            Analytics &amp; Heatmaps
+                        </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" as-child>
                         <Link :href="tenantsIndex()" class="gap-1.5">
                             <Building2 class="size-4" />
                             School Campuses
@@ -228,6 +286,12 @@ function roleBadgeClass(role: string | null): string {
 
                 <template v-else-if="isPrincipal">
                     <Button variant="outline" size="sm" as-child>
+                        <Link :href="analyticsIndex()" class="gap-1.5">
+                            <BarChart3 class="size-4" />
+                            Campus Analytics
+                        </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" as-child>
                         <Link :href="gradeLevelsIndex()" class="gap-1.5">
                             <Layers class="size-4" />
                             Grades &amp; Sections
@@ -242,15 +306,98 @@ function roleBadgeClass(role: string | null): string {
                 </template>
 
                 <template v-else-if="isCounselor">
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="triageIndex()" class="gap-1.5">
+                            <Sparkles class="size-4" />
+                            AI Triage ({{ highlights?.unreviewed_triage ?? 0 }})
+                        </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="casesIndex()" class="gap-1.5">
+                            <FolderKanban class="size-4" />
+                            Cases ({{ highlights?.open_cases ?? 0 }})
+                        </Link>
+                    </Button>
                     <Button size="sm" as-child class="shadow-xs">
-                        <Link :href="gradeLevelsIndex()" class="gap-1.5">
-                            <Layers class="size-4" />
-                            Grades &amp; Sections
+                        <Link :href="appointmentsIndex()" class="gap-1.5">
+                            <CalendarCheck2 class="size-4" />
+                            Appointments
+                        </Link>
+                    </Button>
+                </template>
+
+                <template v-else-if="isAdviser">
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="excusePassesIndex()" class="gap-1.5">
+                            <Ticket class="size-4" />
+                            Excuse Passes
+                        </Link>
+                    </Button>
+                    <Button size="sm" as-child class="shadow-xs">
+                        <Link :href="referralsIndex()" class="gap-1.5">
+                            <Share2 class="size-4" />
+                            Refer a Learner
+                        </Link>
+                    </Button>
+                </template>
+
+                <template v-else-if="isStudent">
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="referralsIndex()" class="gap-1.5">
+                            <Share2 class="size-4" />
+                            Request Counseling
+                        </Link>
+                    </Button>
+                    <Button size="sm" as-child class="shadow-xs">
+                        <Link :href="screeningsCheckIn()" class="gap-1.5">
+                            <HeartHandshake class="size-4" />
+                            Well-Being Check-In
                         </Link>
                     </Button>
                 </template>
             </div>
         </div>
+
+        <!-- Anonymized Severe-Case Alert Banner (Admin / Principal / Counselor) -->
+        <Card
+            v-if="
+                (isAdmin || isPrincipal || isCounselor) &&
+                (highlights?.open_severe_alerts ?? 0) > 0
+            "
+            class="border-destructive/40 bg-destructive/6 shadow-xs"
+        >
+            <CardContent
+                class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+                <div class="flex items-start gap-3">
+                    <AlertTriangle
+                        class="mt-0.5 size-5 shrink-0 text-destructive"
+                    />
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-sm font-semibold text-foreground">
+                            {{ highlights?.open_severe_alerts }} Open
+                            Anonymized Severe-Case
+                            {{
+                                (highlights?.open_severe_alerts ?? 0) === 1
+                                    ? 'Alert'
+                                    : 'Alerts'
+                            }}
+                        </span>
+                        <span class="text-xs text-muted-foreground">
+                            High/Urgent well-being screening flags require
+                            oversight acknowledgment (strictly anonymized per RA
+                            12080).
+                        </span>
+                    </div>
+                </div>
+                <Button variant="destructive" size="sm" as-child class="w-fit">
+                    <Link :href="alertsIndex()" class="gap-1.5">
+                        Review Alerts
+                        <ArrowRight class="size-3.5" />
+                    </Link>
+                </Button>
+            </CardContent>
+        </Card>
 
         <!-- ADMIN DASHBOARD -->
         <template v-if="isAdmin">
@@ -1367,94 +1514,236 @@ function roleBadgeClass(role: string | null): string {
             </div>
         </template>
 
-        <!-- STUDENT / DEFAULT DASHBOARD -->
+        <!-- STUDENT / LEARNER RESPONSIVE WEB HUB -->
         <template v-else-if="isStudent">
-            <div class="grid gap-6 md:grid-cols-2">
-                <Card class="border-border/80 shadow-xs">
-                    <CardHeader class="border-b border-border/70 pb-4">
-                        <CardTitle class="text-base">
-                            Student Placement
-                        </CardTitle>
-                        <CardDescription>
-                            Your current school campus and class assignment.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent class="flex flex-col gap-3 p-5 text-sm">
-                        <div class="flex items-center justify-between">
-                            <span class="text-muted-foreground">Campus</span>
-                            <span class="font-medium text-foreground">
-                                {{
-                                    campus
-                                        ? `${campus.name} (${campus.code})`
-                                        : 'Not assigned'
-                                }}
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-muted-foreground">
-                                Student ID
-                            </span>
-                            <span class="font-medium text-foreground">
-                                {{
-                                    authUser?.student_id_number || 'Not set'
-                                }}
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-muted-foreground">
-                                Grade &amp; Section
-                            </span>
-                            <span class="font-medium text-foreground">
-                                {{
-                                    authUser?.grade_level && authUser?.section
-                                        ? `${authUser.grade_level} · ${authUser.section}`
-                                        : 'Pending assignment'
-                                }}
-                            </span>
-                        </div>
-                    </CardContent>
-                </Card>
+            <div class="grid gap-6 lg:grid-cols-12">
+                <!-- Left Column: Upcoming Appointments & Quick Support Actions -->
+                <div class="flex flex-col gap-6 lg:col-span-7">
+                    <Card class="border-border/80 shadow-xs">
+                        <CardHeader
+                            class="flex flex-row items-center justify-between gap-4 border-b border-border/70 pb-4"
+                        >
+                            <div>
+                                <CardTitle class="text-base">
+                                    Upcoming Guidance Appointments
+                                </CardTitle>
+                                <CardDescription>
+                                    System-assigned conflict-free sessions &amp;
+                                    digital Excuse Pass codes.
+                                </CardDescription>
+                            </div>
+                            <Button variant="ghost" size="sm" as-child>
+                                <Link
+                                    :href="appointmentsIndex()"
+                                    class="gap-1 text-xs text-primary"
+                                >
+                                    View all
+                                    <ArrowRight class="size-3.5" />
+                                </Link>
+                            </Button>
+                        </CardHeader>
+                        <CardContent class="p-4 sm:p-5">
+                            <p
+                                v-if="
+                                    !learnerHub ||
+                                    learnerHub.upcomingAppointments.length === 0
+                                "
+                                class="py-6 text-center text-xs text-muted-foreground"
+                            >
+                                No upcoming guidance appointments scheduled. You
+                                can take a confidential check-in or request a
+                                conversation anytime.
+                            </p>
+                            <div v-else class="flex flex-col gap-3">
+                                <div
+                                    v-for="appt in learnerHub.upcomingAppointments"
+                                    :key="appt.id"
+                                    class="flex flex-col gap-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                                >
+                                    <div class="flex flex-col gap-0.5">
+                                        <span
+                                            class="text-sm font-semibold text-foreground"
+                                        >
+                                            {{ appt.date_display }} &bull;
+                                            {{ appt.time_display }}
+                                        </span>
+                                        <span class="text-muted-foreground">
+                                            {{ appt.location }} &bull;
+                                            {{ appt.counselor_name }}
+                                        </span>
+                                    </div>
+                                    <Badge
+                                        variant="outline"
+                                        class="w-fit gap-1 font-mono text-[11px]"
+                                    >
+                                        <Ticket class="size-3 text-primary" />
+                                        {{ appt.excuse_pass_code }}
+                                    </Badge>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
 
-                <Card class="border-border/80 shadow-xs">
-                    <CardHeader class="border-b border-border/70 pb-4">
-                        <CardTitle class="text-base">
-                            Account &amp; Security
-                        </CardTitle>
-                        <CardDescription>
-                            Keep your profile and login credentials up to date.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent class="flex flex-col gap-2.5 p-5">
-                        <Link
-                            :href="editProfile()"
-                            class="group flex items-center justify-between rounded-xl border border-border/80 p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
+                    <Card class="border-border/80 shadow-xs">
+                        <CardHeader
+                            class="flex flex-row items-center justify-between gap-4 border-b border-border/70 pb-4"
                         >
-                            <div class="flex items-center gap-3">
-                                <IdCard class="size-4 text-primary" />
-                                <span class="text-sm font-medium">
-                                    Profile Information
+                            <div>
+                                <CardTitle
+                                    class="flex items-center gap-2 text-base"
+                                >
+                                    <BookHeart class="size-4 text-primary" />
+                                    Recommended Self-Help Guides
+                                </CardTitle>
+                                <CardDescription>
+                                    Grade-appropriate coping &amp; study
+                                    wellness resources.
+                                </CardDescription>
+                            </div>
+                            <Button variant="ghost" size="sm" as-child>
+                                <Link
+                                    :href="resourcesIndex()"
+                                    class="gap-1 text-xs text-primary"
+                                >
+                                    Browse library
+                                    <ArrowRight class="size-3.5" />
+                                </Link>
+                            </Button>
+                        </CardHeader>
+                        <CardContent class="p-4 sm:p-5">
+                            <p
+                                v-if="
+                                    !learnerHub ||
+                                    learnerHub.featuredResources.length === 0
+                                "
+                                class="py-6 text-center text-xs text-muted-foreground"
+                            >
+                                Explore coping tools and support hotlines in the
+                                Self-Help Library.
+                            </p>
+                            <div v-else class="flex flex-col gap-3">
+                                <Link
+                                    v-for="guide in learnerHub.featuredResources"
+                                    :key="guide.id"
+                                    :href="resourcesIndex()"
+                                    class="group flex items-start justify-between gap-3 rounded-xl border border-border/80 p-3.5 transition-colors hover:border-primary/40 hover:bg-muted/25"
+                                >
+                                    <div class="flex flex-col gap-0.5">
+                                        <span
+                                            class="text-sm font-semibold text-foreground group-hover:text-primary"
+                                        >
+                                            {{ guide.title }}
+                                        </span>
+                                        <span
+                                            class="line-clamp-2 text-xs text-muted-foreground"
+                                        >
+                                            {{ guide.summary }}
+                                        </span>
+                                    </div>
+                                    <Badge
+                                        variant="secondary"
+                                        class="shrink-0 text-[10px]"
+                                    >
+                                        {{ guide.reading_minutes }} min
+                                    </Badge>
+                                </Link>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <!-- Right Column: Placement & Account -->
+                <div class="flex flex-col gap-6 lg:col-span-5">
+                    <Card class="border-border/80 shadow-xs">
+                        <CardHeader class="border-b border-border/70 pb-4">
+                            <CardTitle class="text-base">
+                                Student Placement
+                            </CardTitle>
+                            <CardDescription>
+                                Your current school campus and class assignment.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent class="flex flex-col gap-3 p-5 text-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="text-muted-foreground"
+                                    >Campus</span
+                                >
+                                <span class="font-medium text-foreground">
+                                    {{
+                                        campus
+                                            ? `${campus.name} (${campus.code})`
+                                            : 'Not assigned'
+                                    }}
                                 </span>
                             </div>
-                            <ArrowRight
-                                class="size-4 text-muted-foreground group-hover:text-primary"
-                            />
-                        </Link>
-                        <Link
-                            :href="editSecurity()"
-                            class="group flex items-center justify-between rounded-xl border border-border/80 p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
-                        >
-                            <div class="flex items-center gap-3">
-                                <Shield class="size-4 text-primary" />
-                                <span class="text-sm font-medium">
-                                    Security &amp; Two-Factor Auth
+                            <div class="flex items-center justify-between">
+                                <span class="text-muted-foreground">
+                                    Student ID
+                                </span>
+                                <span class="font-medium text-foreground">
+                                    {{
+                                        authUser?.student_id_number || 'Not set'
+                                    }}
                                 </span>
                             </div>
-                            <ArrowRight
-                                class="size-4 text-muted-foreground group-hover:text-primary"
-                            />
-                        </Link>
-                    </CardContent>
-                </Card>
+                            <div class="flex items-center justify-between">
+                                <span class="text-muted-foreground">
+                                    Grade &amp; Section
+                                </span>
+                                <span class="font-medium text-foreground">
+                                    {{
+                                        authUser?.grade_level &&
+                                        authUser?.section
+                                            ? `${authUser.grade_level} · ${authUser.section}`
+                                            : 'Pending assignment'
+                                    }}
+                                </span>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card class="border-border/80 shadow-xs">
+                        <CardHeader class="border-b border-border/70 pb-4">
+                            <CardTitle class="text-base">
+                                Account &amp; Security
+                            </CardTitle>
+                            <CardDescription>
+                                Keep your profile and login credentials up to
+                                date.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent class="flex flex-col gap-2.5 p-5">
+                            <Link
+                                :href="editProfile()"
+                                class="group flex items-center justify-between rounded-xl border border-border/80 p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
+                            >
+                                <div class="flex items-center gap-3">
+                                    <IdCard class="size-4 text-primary" />
+                                    <span class="text-sm font-medium">
+                                        Profile Information
+                                    </span>
+                                </div>
+                                <ArrowRight
+                                    class="size-4 text-muted-foreground group-hover:text-primary"
+                                />
+                            </Link>
+                            <Link
+                                :href="editSecurity()"
+                                class="group flex items-center justify-between rounded-xl border border-border/80 p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
+                            >
+                                <div class="flex items-center gap-3">
+                                    <Shield class="size-4 text-primary" />
+                                    <span class="text-sm font-medium">
+                                        Security &amp; Two-Factor Auth
+                                    </span>
+                                </div>
+                                <ArrowRight
+                                    class="size-4 text-muted-foreground group-hover:text-primary"
+                                />
+                            </Link>
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
         </template>
     </div>

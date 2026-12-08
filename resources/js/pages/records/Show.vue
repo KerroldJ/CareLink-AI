@@ -73,6 +73,18 @@ type ActivityItem = {
     blocks_counseling: boolean;
 };
 
+type ConfidentialNoteItem = {
+    id: number;
+    case_id: number;
+    case_code: string;
+    counselor_name: string;
+    conducted_at_display: string;
+    duration_minutes: number;
+    modality_label: string;
+    session_notes: string;
+    assessment_summary: string | null;
+};
+
 type Props = {
     learner: {
         id: number;
@@ -106,7 +118,7 @@ type Props = {
     upcomingActivities: ActivityItem[];
     canManageProfile: boolean;
     canViewConfidentialNotes: boolean;
-    confidentialNotes: unknown[] | null;
+    confidentialNotes: ConfidentialNoteItem[] | null;
 };
 
 const props = defineProps<Props>();
@@ -610,17 +622,53 @@ function submitProfile(): void {
                     Class Adviser access under RA 12080.
                 </CardDescription>
             </CardHeader>
-            <CardContent class="p-8 text-center">
-                <Shield
-                    class="mx-auto mb-2 size-8 text-violet-500/70"
-                />
-                <p class="text-sm font-semibold text-foreground">
-                    No confidential consultation sessions logged yet
-                </p>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Encrypted clinical consultation notes and intervention logs
-                    will appear here once cases and consultations are recorded.
-                </p>
+            <CardContent class="p-5">
+                <div
+                    v-if="!confidentialNotes || confidentialNotes.length === 0"
+                    class="py-6 text-center"
+                >
+                    <Shield class="mx-auto mb-2 size-8 text-violet-500/70" />
+                    <p class="text-sm font-semibold text-foreground">
+                        No confidential consultation sessions logged yet
+                    </p>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Encrypted clinical consultation notes and intervention
+                        logs will appear here once cases and consultations are
+                        recorded.
+                    </p>
+                </div>
+                <div v-else class="flex flex-col gap-3">
+                    <div
+                        v-for="note in confidentialNotes"
+                        :key="note.id"
+                        class="rounded-xl border border-violet-500/20 bg-violet-500/5 p-4 text-xs"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <Badge variant="outline" class="font-mono text-[10px]">
+                                    {{ note.case_code }}
+                                </Badge>
+                                <span class="font-semibold text-foreground">
+                                    {{ note.conducted_at_display }}
+                                </span>
+                            </div>
+                            <span class="text-muted-foreground">
+                                {{ note.counselor_name }} &middot;
+                                {{ note.duration_minutes }} min
+                            </span>
+                        </div>
+                        <p class="mt-2 whitespace-pre-line text-foreground">
+                            {{ note.session_notes }}
+                        </p>
+                        <p
+                            v-if="note.assessment_summary"
+                            class="mt-2 border-t border-border/60 pt-2 text-muted-foreground"
+                        >
+                            <strong>Assessment:</strong>
+                            {{ note.assessment_summary }}
+                        </p>
+                    </div>
+                </div>
             </CardContent>
         </Card>
     </div>

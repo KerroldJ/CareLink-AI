@@ -21,6 +21,17 @@ declare module '@inertiajs/core' {
             auth: Auth;
             tenancy: TenancyContext;
             sidebarOpen: boolean;
+            notifications: {
+                unreadCount: number;
+                items: {
+                    id: string;
+                    title: string;
+                    message: string;
+                    category: string;
+                    read_at: string | null;
+                    created_at_human: string | null;
+                }[];
+            };
             [key: string]: unknown;
         };
     }

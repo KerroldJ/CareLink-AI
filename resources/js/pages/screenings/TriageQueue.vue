@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     AlertTriangle,
+    CalendarCheck2,
     CheckCircle2,
     Clock,
     Lock,
@@ -27,6 +28,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { getInitials } from '@/composables/useInitials';
+import { index as appointmentsIndex } from '@/routes/appointments';
 import { show as learnerRecordsShow } from '@/routes/learner-records';
 import { index as triageIndex, review as markReviewed } from '@/routes/triage';
 import type { Paginated } from '@/types';
@@ -336,6 +338,28 @@ function handleMarkReviewed(id: number): void {
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2">
+                                <Button variant="outline" size="sm" as-child>
+                                    <Link
+                                        :href="
+                                            appointmentsIndex({
+                                                query: {
+                                                    learner_id: String(
+                                                        item.learner.id,
+                                                    ),
+                                                    submission_id: String(
+                                                        item.id,
+                                                    ),
+                                                    priority:
+                                                        item.priority_level,
+                                                },
+                                            })
+                                        "
+                                        class="gap-1.5"
+                                    >
+                                        <CalendarCheck2 class="size-3.5" />
+                                        Schedule
+                                    </Link>
+                                </Button>
                                 <Button variant="outline" size="sm" as-child>
                                     <Link
                                         :href="

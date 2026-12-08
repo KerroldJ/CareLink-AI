@@ -3,8 +3,12 @@
 namespace App\Services\Screening;
 
 use App\Contracts\TriageExplainerContract;
+use App\Enums\CaseSource;
+use App\Enums\CaseStatus;
 use App\Enums\PriorityLevel;
 use App\Enums\ScreeningDomain;
+use App\Models\CaseStatusLog;
+use App\Models\GuidanceCase;
 use App\Models\ScreeningAnswer;
 use App\Models\ScreeningInstrument;
 use App\Models\ScreeningQuestion;
@@ -146,8 +150,64 @@ class WellBeingTriageService
                 $this->emitAnonymizedSevereAlert($submission, $domainScores);
             }
 
+            if ($priority === PriorityLevel::Moderate || $priority === PriorityLevel::HighUrgent) {
+                $this->openOrEscalateCase($submission, $domainScores, $priority);
+            }
+
             return $submission;
         });
+    }
+
+    /**
+     * Automatically open or escalate a learner guidance case for Moderate and High/Urgent screenings.
+     *
+     * @param  array<string, int>  $domainScores
+     */
+    private function openOrEscalateCase(
+        ScreeningSubmission $submission,
+        array $domainScores,
+        PriorityLevel $priority,
+    ): void {
+        arsort($domainScores);
+        $topDomain = array_key_first($domainScores);
+
+        $existingCase = GuidanceCase::query()
+            ->where('tenant_id', $submission->tenant_id)
+            ->where('learner_id', $submission->learner_id)
+            ->whereIn('status', CaseStatus::openValues())
+            ->latest('opened_at')
+            ->first();
+
+        if ($existingCase !== null) {
+            if ($priority->weight() > $existingCase->priority_level->weight()) {
+                $existingCase->forceFill([
+                    'priority_level' => $priority->value,
+                    'screening_submission_id' => $submission->getKey(),
+                    'primary_concern_domain' => $topDomain,
+                ])->save();
+            }
+
+            return;
+        }
+
+        $case = GuidanceCase::query()->create([
+            'tenant_id' => $submission->tenant_id,
+            'case_code' => GuidanceCase::generateCode(),
+            'learner_id' => $submission->learner_id,
+            'screening_submission_id' => $submission->getKey(),
+            'source' => CaseSource::Screening->value,
+            'priority_level' => $priority->value,
+            'status' => CaseStatus::ScreenedOrReferred->value,
+            'primary_concern_domain' => $topDomain,
+            'opened_at' => now(),
+        ]);
+
+        CaseStatusLog::query()->create([
+            'guidance_case_id' => $case->getKey(),
+            'from_status' => null,
+            'to_status' => CaseStatus::ScreenedOrReferred->value,
+            'note' => "Automatically opened from {$priority->label()} well-being screening.",
+        ]);
     }
 
     /**

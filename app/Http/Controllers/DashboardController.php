@@ -2,9 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AppointmentStatus;
+use App\Enums\CaseStatus;
+use App\Enums\PriorityLevel;
+use App\Enums\ReferralStatus;
 use App\Enums\UserRole;
 use App\Models\GradeLevel;
+use App\Models\GuidanceAppointment;
+use App\Models\GuidanceCase;
+use App\Models\GuidanceReferral;
+use App\Models\ScreeningSubmission;
 use App\Models\Section;
+use App\Models\SelfHelpResource;
+use App\Models\SevereCaseAlert;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -114,6 +124,18 @@ class DashboardController extends Controller
             'campusesOverview' => $campusesOverview,
             'academicOverview' => [],
             'recentUsers' => $recentUsers,
+            'highlights' => [
+                'open_severe_alerts' => SevereCaseAlert::query()->whereNull('acknowledged_at')->count(),
+                'total_screenings' => ScreeningSubmission::query()->count(),
+                'open_cases' => GuidanceCase::query()->whereIn('status', CaseStatus::openValues())->count(),
+                'appointments_completed' => GuidanceAppointment::query()->where('status', AppointmentStatus::Completed->value)->count(),
+                'unreviewed_triage' => 0,
+                'urgent_triage' => 0,
+                'upcoming_appointments' => 0,
+                'pending_referrals' => 0,
+            ],
+            'upcomingPasses' => [],
+            'learnerHub' => null,
         ];
     }
 
@@ -167,6 +189,18 @@ class DashboardController extends Controller
             'campusesOverview' => [],
             'academicOverview' => $this->academicOverviewFor($actor),
             'recentUsers' => $recentUsers,
+            'highlights' => [
+                'open_severe_alerts' => SevereCaseAlert::query()->where('tenant_id', $actor->tenant_id)->whereNull('acknowledged_at')->count(),
+                'total_screenings' => ScreeningSubmission::query()->where('tenant_id', $actor->tenant_id)->count(),
+                'open_cases' => GuidanceCase::query()->where('tenant_id', $actor->tenant_id)->whereIn('status', CaseStatus::openValues())->count(),
+                'appointments_completed' => GuidanceAppointment::query()->where('tenant_id', $actor->tenant_id)->where('status', AppointmentStatus::Completed->value)->count(),
+                'unreviewed_triage' => 0,
+                'urgent_triage' => 0,
+                'upcoming_appointments' => 0,
+                'pending_referrals' => 0,
+            ],
+            'upcomingPasses' => [],
+            'learnerHub' => null,
         ];
     }
 
@@ -219,6 +253,18 @@ class DashboardController extends Controller
             'campusesOverview' => [],
             'academicOverview' => $this->academicOverviewFor($actor),
             'recentUsers' => $recentStudents,
+            'highlights' => [
+                'open_severe_alerts' => SevereCaseAlert::query()->where('tenant_id', $actor->tenant_id)->whereNull('acknowledged_at')->count(),
+                'total_screenings' => ScreeningSubmission::query()->where('tenant_id', $actor->tenant_id)->count(),
+                'open_cases' => GuidanceCase::query()->where('tenant_id', $actor->tenant_id)->whereIn('status', CaseStatus::openValues())->count(),
+                'appointments_completed' => GuidanceAppointment::query()->where('tenant_id', $actor->tenant_id)->where('status', AppointmentStatus::Completed->value)->count(),
+                'unreviewed_triage' => ScreeningSubmission::query()->where('tenant_id', $actor->tenant_id)->whereNull('reviewed_at')->count(),
+                'urgent_triage' => ScreeningSubmission::query()->where('tenant_id', $actor->tenant_id)->whereNull('reviewed_at')->where('priority_level', PriorityLevel::HighUrgent->value)->count(),
+                'upcoming_appointments' => GuidanceAppointment::query()->where('tenant_id', $actor->tenant_id)->whereIn('status', AppointmentStatus::activeBlockingValues())->where('ends_at', '>=', now())->count(),
+                'pending_referrals' => GuidanceReferral::query()->where('tenant_id', $actor->tenant_id)->where('status', ReferralStatus::Pending->value)->count(),
+            ],
+            'upcomingPasses' => [],
+            'learnerHub' => null,
         ];
     }
 
@@ -301,6 +347,37 @@ class DashboardController extends Controller
                 ->values()
                 ->all(),
             'recentUsers' => $recentAdvisoryLearners,
+            'highlights' => [
+                'open_severe_alerts' => 0,
+                'total_screenings' => 0,
+                'open_cases' => 0,
+                'appointments_completed' => 0,
+                'unreviewed_triage' => 0,
+                'urgent_triage' => 0,
+                'upcoming_appointments' => 0,
+                'pending_referrals' => 0,
+            ],
+            'upcomingPasses' => $sectionIds !== []
+                ? GuidanceAppointment::query()
+                    ->where('tenant_id', $actor->tenant_id)
+                    ->whereIn('status', AppointmentStatus::activeBlockingValues())
+                    ->where('ends_at', '>=', now())
+                    ->whereHas('learner', fn ($q) => $q->whereIn('section_id', $sectionIds))
+                    ->with('learner:id,name,grade_level,section')
+                    ->orderBy('starts_at')
+                    ->limit(4)
+                    ->get()
+                    ->map(fn (GuidanceAppointment $appt): array => [
+                        'id' => $appt->id,
+                        'excuse_pass_code' => $appt->excuse_pass_code,
+                        'learner_name' => $appt->learner->name,
+                        'date_display' => $appt->starts_at->format('M j, Y'),
+                        'time_display' => $appt->starts_at->format('g:i A').'–'.$appt->ends_at->format('g:i A'),
+                    ])
+                    ->values()
+                    ->all()
+                : [],
+            'learnerHub' => null,
         ];
     }
 
@@ -311,6 +388,44 @@ class DashboardController extends Controller
      */
     private function studentPayload(User $actor, string $role, string $roleLabel): array
     {
+        $actor->loadMissing('gradeLevelRecord:id,school_level');
+        $band = $actor->gradeLevelRecord?->school_level->value;
+
+        $upcomingAppointments = GuidanceAppointment::query()
+            ->where('tenant_id', $actor->tenant_id)
+            ->where('learner_id', $actor->getKey())
+            ->whereIn('status', AppointmentStatus::activeBlockingValues())
+            ->where('ends_at', '>=', now())
+            ->with('counselor:id,name')
+            ->orderBy('starts_at')
+            ->limit(3)
+            ->get()
+            ->map(fn (GuidanceAppointment $appt): array => [
+                'id' => $appt->id,
+                'date_display' => $appt->starts_at->format('D, M j, Y'),
+                'time_display' => $appt->starts_at->format('g:i A').'–'.$appt->ends_at->format('g:i A'),
+                'location' => $appt->location,
+                'excuse_pass_code' => $appt->excuse_pass_code,
+                'counselor_name' => $appt->counselor->name,
+            ])
+            ->values()
+            ->all();
+
+        $featuredResources = SelfHelpResource::query()
+            ->where('is_published', true)
+            ->when($band !== null, fn ($q) => $q->whereIn('school_level', ['all', $band]))
+            ->orderByDesc('is_featured')
+            ->limit(3)
+            ->get(['id', 'title', 'summary', 'reading_minutes'])
+            ->map(fn (SelfHelpResource $res): array => [
+                'id' => $res->id,
+                'title' => $res->title,
+                'summary' => $res->summary,
+                'reading_minutes' => $res->reading_minutes,
+            ])
+            ->values()
+            ->all();
+
         return [
             'role' => $role,
             'roleLabel' => $roleLabel,
@@ -331,6 +446,21 @@ class DashboardController extends Controller
             'campusesOverview' => [],
             'academicOverview' => [],
             'recentUsers' => [],
+            'highlights' => [
+                'open_severe_alerts' => 0,
+                'total_screenings' => 0,
+                'open_cases' => 0,
+                'appointments_completed' => 0,
+                'unreviewed_triage' => 0,
+                'urgent_triage' => 0,
+                'upcoming_appointments' => count($upcomingAppointments),
+                'pending_referrals' => 0,
+            ],
+            'upcomingPasses' => [],
+            'learnerHub' => [
+                'upcomingAppointments' => $upcomingAppointments,
+                'featuredResources' => $featuredResources,
+            ],
         ];
     }
 

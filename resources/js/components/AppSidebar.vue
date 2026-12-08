@@ -2,14 +2,20 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     AlertTriangle,
+    BarChart3,
+    BookHeart,
     Building2,
+    CalendarCheck2,
     CalendarClock,
     Clock,
     FileUser,
+    FolderKanban,
     HeartHandshake,
     Layers,
     LayoutGrid,
+    Share2,
     Sparkles,
+    Ticket,
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
@@ -27,9 +33,15 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as alertsIndex } from '@/routes/alerts';
+import { index as analyticsIndex } from '@/routes/analytics';
+import { index as appointmentsIndex } from '@/routes/appointments';
 import { index as availabilityIndex } from '@/routes/availability';
+import { index as casesIndex } from '@/routes/cases';
+import { index as excusePassesIndex } from '@/routes/excuse-passes';
 import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { index as learnerRecordsIndex } from '@/routes/learner-records';
+import { index as referralsIndex } from '@/routes/referrals';
+import { index as resourcesIndex } from '@/routes/resources';
 import { index as schedulesIndex } from '@/routes/schedules';
 import { checkIn as screeningsCheckIn } from '@/routes/screenings';
 import { index as tenantsIndex } from '@/routes/tenants';
@@ -89,6 +101,43 @@ const canViewSevereAlerts = computed(
     () =>
         (roles.value.includes('admin') || isPrincipalOrCounselor.value) &&
         permissions.value.includes('alerts.severe.view'),
+);
+
+const canViewAppointments = computed(
+    () =>
+        (isPrincipalOrCounselor.value || roles.value.includes('student')) &&
+        permissions.value.includes('appointments.view'),
+);
+
+const canViewExcusePasses = computed(
+    () =>
+        (roles.value.includes('adviser') || isPrincipalOrCounselor.value) &&
+        permissions.value.includes('excuses.view'),
+);
+
+const canManageCases = computed(
+    () =>
+        roles.value.includes('counselor') &&
+        permissions.value.includes('cases.manage'),
+);
+
+const canUseReferrals = computed(
+    () =>
+        (isPrincipalOrCounselor.value ||
+            roles.value.includes('adviser') ||
+            roles.value.includes('student')) &&
+        (permissions.value.includes('referrals.create') ||
+            permissions.value.includes('referrals.manage')),
+);
+
+const canViewAnalytics = computed(
+    () =>
+        permissions.value.includes('analytics.division') ||
+        permissions.value.includes('analytics.campus'),
+);
+
+const canViewResources = computed(() =>
+    permissions.value.includes('resources.view'),
 );
 
 const navGroups = computed<NavGroup[]>(() => {
@@ -161,6 +210,40 @@ const navGroups = computed<NavGroup[]>(() => {
         });
     }
 
+    if (canManageCases.value) {
+        guidanceItems.push({
+            title: 'Case Management',
+            href: casesIndex(),
+            icon: FolderKanban,
+        });
+    }
+
+    if (canViewAppointments.value) {
+        guidanceItems.push({
+            title: 'Appointments',
+            href: appointmentsIndex(),
+            icon: CalendarCheck2,
+        });
+    }
+
+    if (canUseReferrals.value) {
+        guidanceItems.push({
+            title: roles.value.includes('student')
+                ? 'Request Counseling'
+                : 'Referrals',
+            href: referralsIndex(),
+            icon: Share2,
+        });
+    }
+
+    if (canViewExcusePasses.value) {
+        guidanceItems.push({
+            title: 'Excuse Passes',
+            href: excusePassesIndex(),
+            icon: Ticket,
+        });
+    }
+
     if (canViewSevereAlerts.value) {
         guidanceItems.push({
             title: 'Severe-Case Alerts',
@@ -185,10 +268,31 @@ const navGroups = computed<NavGroup[]>(() => {
         });
     }
 
+    if (canViewResources.value) {
+        guidanceItems.push({
+            title: 'Self-Help Library',
+            href: resourcesIndex(),
+            icon: BookHeart,
+        });
+    }
+
     if (guidanceItems.length > 0) {
         groups.push({
             label: 'Guidance & Learner Care',
             items: guidanceItems,
+        });
+    }
+
+    if (canViewAnalytics.value) {
+        groups.push({
+            label: 'Analytics & Reports',
+            items: [
+                {
+                    title: 'Analytics & Heatmaps',
+                    href: analyticsIndex(),
+                    icon: BarChart3,
+                },
+            ],
         });
     }
 
