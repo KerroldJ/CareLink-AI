@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    AlertTriangle,
     Building2,
     CalendarClock,
     Clock,
     FileUser,
+    HeartHandshake,
     Layers,
     LayoutGrid,
+    Sparkles,
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
@@ -23,11 +26,14 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as alertsIndex } from '@/routes/alerts';
 import { index as availabilityIndex } from '@/routes/availability';
 import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { index as learnerRecordsIndex } from '@/routes/learner-records';
 import { index as schedulesIndex } from '@/routes/schedules';
+import { checkIn as screeningsCheckIn } from '@/routes/screenings';
 import { index as tenantsIndex } from '@/routes/tenants';
+import { index as triageIndex } from '@/routes/triage';
 import { index as usersIndex } from '@/routes/users';
 import type { NavGroup, NavItem } from '@/types';
 
@@ -65,6 +71,24 @@ const canManageAvailability = computed(
     () =>
         roles.value.includes('counselor') &&
         permissions.value.includes('appointments.manage'),
+);
+
+const canTakeScreening = computed(
+    () =>
+        roles.value.includes('student') &&
+        permissions.value.includes('screenings.take'),
+);
+
+const canViewTriage = computed(
+    () =>
+        roles.value.includes('counselor') &&
+        permissions.value.includes('screenings.triage'),
+);
+
+const canViewSevereAlerts = computed(
+    () =>
+        (roles.value.includes('admin') || isPrincipalOrCounselor.value) &&
+        permissions.value.includes('alerts.severe.view'),
 );
 
 const navGroups = computed<NavGroup[]>(() => {
@@ -120,6 +144,30 @@ const navGroups = computed<NavGroup[]>(() => {
     }
 
     const guidanceItems: NavItem[] = [];
+
+    if (canTakeScreening.value) {
+        guidanceItems.push({
+            title: 'Well-Being Check-In',
+            href: screeningsCheckIn(),
+            icon: HeartHandshake,
+        });
+    }
+
+    if (canViewTriage.value) {
+        guidanceItems.push({
+            title: 'AI Triage Queue',
+            href: triageIndex(),
+            icon: Sparkles,
+        });
+    }
+
+    if (canViewSevereAlerts.value) {
+        guidanceItems.push({
+            title: 'Severe-Case Alerts',
+            href: alertsIndex(),
+            icon: AlertTriangle,
+        });
+    }
 
     if (canViewLearnerRecords.value) {
         guidanceItems.push({

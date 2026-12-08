@@ -7,8 +7,11 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GradeLevelController;
 use App\Http\Controllers\LearnerRecordController;
 use App\Http\Controllers\SchoolActivityController;
+use App\Http\Controllers\ScreeningController;
 use App\Http\Controllers\SectionController;
+use App\Http\Controllers\SevereCaseAlertController;
 use App\Http\Controllers\TenantController;
+use App\Http\Controllers\TriageQueueController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -63,6 +66,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('unavailabilities.store');
     Route::delete('unavailabilities/{unavailability}', [CounselorAvailabilityController::class, 'destroyUnavailability'])
         ->name('unavailabilities.destroy');
+
+    Route::get('screenings/check-in', [ScreeningController::class, 'checkIn'])
+        ->name('screenings.check-in');
+    Route::post('screenings', [ScreeningController::class, 'store'])
+        ->name('screenings.store');
+
+    Route::get('triage', [TriageQueueController::class, 'index'])
+        ->name('triage.index');
+    Route::post('triage/{submission}/review', [TriageQueueController::class, 'markReviewed'])
+        ->name('triage.review');
+
+    Route::get('alerts', [SevereCaseAlertController::class, 'index'])
+        ->name('alerts.index');
+    Route::post('alerts/{alert}/acknowledge', [SevereCaseAlertController::class, 'acknowledge'])
+        ->name('alerts.acknowledge');
 
     Route::resource('users', UserController::class)
         ->only(['index', 'store', 'update', 'destroy']);
