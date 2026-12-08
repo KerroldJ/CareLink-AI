@@ -7,6 +7,7 @@ enum SchoolLevel: string
     case Elementary = 'elementary';
     case JuniorHigh = 'junior_high';
     case SeniorHigh = 'senior_high';
+    case College = 'college';
     case Integrated = 'integrated';
 
     /**
@@ -18,6 +19,7 @@ enum SchoolLevel: string
             self::Elementary => 'Elementary',
             self::JuniorHigh => 'Junior High School',
             self::SeniorHigh => 'Senior High School',
+            self::College => 'College',
             self::Integrated => 'Integrated School',
         };
     }
@@ -31,6 +33,7 @@ enum SchoolLevel: string
             self::Elementary => 'Elementary',
             self::JuniorHigh => 'JHS',
             self::SeniorHigh => 'SHS',
+            self::College => 'College',
             self::Integrated => 'Integrated',
         };
     }
@@ -56,6 +59,7 @@ enum SchoolLevel: string
             self::Elementary,
             self::JuniorHigh,
             self::SeniorHigh,
+            self::College,
         ];
     }
 

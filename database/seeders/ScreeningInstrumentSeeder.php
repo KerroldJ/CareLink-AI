@@ -203,6 +203,62 @@ class ScreeningInstrumentSeeder extends Seeder
                     ],
                 ],
             ],
+            [
+                'code' => 'COL-WB-V1',
+                'title' => 'College Wellness, Academic Stress & Resilience Check-In',
+                'school_level' => SchoolLevel::College->value,
+                'description' => 'Confidential check-in designed for college students covering emotional resilience, coursework load, social support, family/financial pressures, and safety.',
+                'questions' => [
+                    [
+                        'domain' => ScreeningDomain::Emotional->value,
+                        'prompt' => 'Over the past two weeks, how often have you felt emotionally burnt out, anxious, or persistently low?',
+                        'response_options' => $standardFourPoint,
+                        'weight' => 2,
+                        'is_reverse_scored' => false,
+                        'is_crisis_indicator' => false,
+                    ],
+                    [
+                        'domain' => ScreeningDomain::Academic->value,
+                        'prompt' => 'How often do major coursework loads, thesis/practicum deadlines, or academic expectations feel unmanageable?',
+                        'response_options' => $standardFourPoint,
+                        'weight' => 2,
+                        'is_reverse_scored' => false,
+                        'is_crisis_indicator' => false,
+                    ],
+                    [
+                        'domain' => ScreeningDomain::SocialPeer->value,
+                        'prompt' => 'How often do you feel isolated from classmates or lack a supportive network on campus?',
+                        'response_options' => $standardFourPoint,
+                        'weight' => 1,
+                        'is_reverse_scored' => false,
+                        'is_crisis_indicator' => false,
+                    ],
+                    [
+                        'domain' => ScreeningDomain::Family->value,
+                        'prompt' => 'How often are family responsibilities, living conditions, or financial pressures affecting your mental well-being or studies?',
+                        'response_options' => $standardFourPoint,
+                        'weight' => 2,
+                        'is_reverse_scored' => false,
+                        'is_crisis_indicator' => false,
+                    ],
+                    [
+                        'domain' => ScreeningDomain::Emotional->value,
+                        'prompt' => 'How often have you struggled with sleep, appetite, or focus due to ongoing stress?',
+                        'response_options' => $standardFourPoint,
+                        'weight' => 2,
+                        'is_reverse_scored' => false,
+                        'is_crisis_indicator' => false,
+                    ],
+                    [
+                        'domain' => ScreeningDomain::SafetyCrisis->value,
+                        'prompt' => 'Have you felt in immediate danger, experienced harm, or had thoughts of self-harm?',
+                        'response_options' => $standardFourPoint,
+                        'weight' => 3,
+                        'is_reverse_scored' => false,
+                        'is_crisis_indicator' => true,
+                    ],
+                ],
+            ],
         ];
 
         foreach ($instruments as $data) {

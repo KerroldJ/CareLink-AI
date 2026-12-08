@@ -45,6 +45,7 @@ test('learners automatically receive the screening instrument matching their gra
     'elementary' => [SchoolLevel::Elementary, 'ELEM-WB-V1'],
     'junior high' => [SchoolLevel::JuniorHigh, 'JHS-WB-V1'],
     'senior high' => [SchoolLevel::SeniorHigh, 'SHS-WB-V1'],
+    'college' => [SchoolLevel::College, 'COL-WB-V1'],
 ]);
 
 test('crisis indicator triggers high urgent override, encrypts reflection at rest, and emits an anonymized severe alert', function () {
