@@ -28,13 +28,13 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { show as casesShow } from '@/routes/cases';
 import {
@@ -88,7 +88,7 @@ type Props = {
 
 const props = defineProps<Props>();
 
-const isDrawerOpen = ref(false);
+const isDialogOpen = ref(false);
 
 const form = useForm({
     learner_id: props.isLearnerSelfRequest && props.learners[0] ? String(props.learners[0].id) : '',
@@ -107,7 +107,7 @@ function submitReferral(): void {
     })).post(storeReferral().url, {
         preserveScroll: true,
         onSuccess: () => {
-            isDrawerOpen.value = false;
+            isDialogOpen.value = false;
             form.observable_reason = '';
             form.external_agency = '';
         },
@@ -154,7 +154,7 @@ function setStatus(id: number, status: string): void {
                     }}
                 </p>
             </div>
-            <Button class="w-fit gap-2 shadow-xs" @click="isDrawerOpen = true">
+            <Button class="w-fit gap-2 shadow-xs" @click="isDialogOpen = true">
                 <Plus class="size-4" />
                 {{
                     isLearnerSelfRequest
@@ -284,15 +284,16 @@ function setStatus(id: number, status: string): void {
             </CardContent>
         </Card>
 
-        <!-- Referral Initiation Drawer -->
-        <Sheet v-model:open="isDrawerOpen">
-            <SheetContent
-                side="right"
-                class="flex h-full w-full flex-col gap-0 p-0 sm:max-w-lg"
+        <!-- Referral Initiation Dialog -->
+        <Dialog v-model:open="isDialogOpen">
+            <DialogContent
+                class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
                 @open-auto-focus.prevent
             >
-                <SheetHeader class="border-b border-border/70 px-6 py-5 pr-12">
-                    <SheetTitle class="flex items-center gap-2">
+                <DialogHeader
+                    class="border-b border-border/70 px-6 py-5 pr-12 text-left"
+                >
+                    <DialogTitle class="flex items-center gap-2">
                         <Share2 class="size-4 text-primary" />
                         {{
                             isLearnerSelfRequest
@@ -301,15 +302,15 @@ function setStatus(id: number, status: string): void {
                                   ? 'Log External Specialist Referral'
                                   : 'Refer Learner to Guidance'
                         }}
-                    </SheetTitle>
-                    <SheetDescription>
+                    </DialogTitle>
+                    <DialogDescription>
                         {{
                             isLearnerSelfRequest
                                 ? 'Only your School Guidance Associate will see your message.'
                                 : 'Share observable indicators so the Guidance Office can triage and schedule conflict-free support.'
                         }}
-                    </SheetDescription>
-                </SheetHeader>
+                    </DialogDescription>
+                </DialogHeader>
                 <form
                     class="flex min-h-0 flex-1 flex-col"
                     @submit.prevent="submitReferral"
@@ -430,13 +431,13 @@ function setStatus(id: number, status: string): void {
                         </div>
                     </div>
 
-                    <SheetFooter
+                    <DialogFooter
                         class="mt-0 flex-row items-center justify-end gap-2 border-t border-border/70 bg-muted/20 px-6 py-4"
                     >
                         <Button
                             type="button"
                             variant="outline"
-                            @click="isDrawerOpen = false"
+                            @click="isDialogOpen = false"
                         >
                             Cancel
                         </Button>
@@ -444,9 +445,9 @@ function setStatus(id: number, status: string): void {
                             <Spinner v-if="form.processing" />
                             Submit
                         </Button>
-                    </SheetFooter>
+                    </DialogFooter>
                 </form>
-            </SheetContent>
-        </Sheet>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

@@ -1,14 +1,33 @@
 <script setup lang="ts">
-import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import AppLearnerLayout from '@/layouts/app/AppLearnerLayout.vue';
+import AppSidebarLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
 const { breadcrumbs = [] } = defineProps<{
     breadcrumbs?: BreadcrumbItem[];
 }>();
+
+const page = usePage();
+
+const useFloatingDockLayout = computed<boolean>(() => {
+    const roles = page.props.auth?.user?.roles ?? [];
+
+    return (
+        (roles.includes('student') || roles.includes('adviser')) &&
+        !roles.some((role) =>
+            ['admin', 'principal', 'counselor'].includes(role),
+        )
+    );
+});
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <component
+        :is="useFloatingDockLayout ? AppLearnerLayout : AppSidebarLayout"
+        :breadcrumbs="breadcrumbs"
+    >
         <slot />
-    </AppLayout>
+    </component>
 </template>
