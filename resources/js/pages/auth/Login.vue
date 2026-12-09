@@ -8,7 +8,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
@@ -22,6 +21,7 @@ defineOptions({
 defineProps<{
     status?: string;
     canResetPassword: boolean;
+    canRegister?: boolean;
 }>();
 </script>
 
@@ -104,10 +104,17 @@ defineProps<{
                 </Button>
             </div>
 
-            <div class="text-center text-sm text-muted-foreground">
+            <div
+                v-if="canRegister"
+                class="text-center text-sm text-muted-foreground"
+            >
                 New to CareLink-AI?
-                <TextLink :href="register()">Create an account</TextLink>
+                <TextLink href="/register">Create an account</TextLink>
             </div>
+            <p v-else class="text-center text-xs text-muted-foreground">
+                Accounts are provisioned by your school. Contact your School
+                Registrar or Class Adviser for access.
+            </p>
         </Form>
     </div>
 </template>

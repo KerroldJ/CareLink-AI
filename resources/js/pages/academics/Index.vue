@@ -1,26 +1,30 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import {
+    AlertCircle,
     BookOpen,
     Building2,
+    ChevronRight,
     GraduationCap,
     Layers,
     Pencil,
     Plus,
     Search,
     Trash2,
+    UserCheck,
+    UserPlus,
     X,
 } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import CampusSelect from '@/components/CampusSelect.vue';
 import InputError from '@/components/InputError.vue';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
@@ -42,6 +46,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { getInitials } from '@/composables/useInitials';
 import {
     destroy as destroyGradeLevel,
     index as gradeLevelsIndex,
@@ -96,10 +101,79 @@ const currentTenant = computed(() => page.props.tenancy?.currentTenant ?? null);
 
 const search = ref(props.filters.search);
 const tenantFilter = ref(props.filters.tenant_id || 'all');
+const levelBandFilter = ref<string>('all');
+const selectedGradeId = ref<number | null>(props.gradeLevels[0]?.id ?? null);
+
+const filteredGradeLevels = computed(() => {
+    if (levelBandFilter.value === 'all') {
+        return props.gradeLevels;
+    }
+
+    return props.gradeLevels.filter(
+        (grade) => grade.school_level === levelBandFilter.value,
+    );
+});
+
+watch(
+    filteredGradeLevels,
+    (list) => {
+        if (list.length === 0) {
+            selectedGradeId.value = null;
+
+            return;
+        }
+
+        if (!list.some((grade) => grade.id === selectedGradeId.value)) {
+            selectedGradeId.value = list[0].id;
+        }
+    },
+    { immediate: true },
+);
+
+const selectedGrade = computed<GradeLevelRecord | null>(
+    () =>
+        filteredGradeLevels.value.find(
+            (grade) => grade.id === selectedGradeId.value,
+        ) ??
+        filteredGradeLevels.value[0] ??
+        null,
+);
+
+const assignedAdviserSectionsCount = computed(() =>
+    props.gradeLevels.reduce(
+        (total, grade) =>
+            total + grade.sections.filter((s) => s.adviser !== null).length,
+        0,
+    ),
+);
+
+const unassignedAdviserSectionsCount = computed(() =>
+    Math.max(0, props.stats.sections - assignedAdviserSectionsCount.value),
+);
+
+function gradeHasUnassignedSection(grade: GradeLevelRecord): boolean {
+    return grade.sections.some((section) => section.adviser === null);
+}
+
+function schoolLevelBadgeClass(level: string): string {
+    switch (level) {
+        case 'elementary':
+            return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        case 'junior_high':
+            return 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+        case 'senior_high':
+            return 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300';
+        case 'college':
+            return 'border-teal-500/25 bg-teal-500/10 text-teal-700 dark:text-teal-300';
+        default:
+            return 'border-border bg-muted text-muted-foreground';
+    }
+}
 
 const hasActiveFilters = computed(
     () =>
         search.value.trim() !== '' ||
+        levelBandFilter.value !== 'all' ||
         (props.canSelectCampus && tenantFilter.value !== 'all'),
 );
 
@@ -123,6 +197,7 @@ watch(tenantFilter, () => applyFilters());
 
 function resetFilters(): void {
     search.value = '';
+    levelBandFilter.value = 'all';
 
     if (props.canSelectCampus) {
         tenantFilter.value = 'all';
@@ -385,7 +460,7 @@ function confirmDeleteSection(): void {
         </div>
 
         <!-- Summary KPI Cards -->
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card class="border-border/80 shadow-xs">
                 <CardHeader
                     class="flex flex-row items-center justify-between space-y-0 pb-2"
@@ -418,7 +493,7 @@ function confirmDeleteSection(): void {
                     <CardTitle
                         class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
                     >
-                        Sections
+                        Active Sections
                     </CardTitle>
                     <div
                         class="flex size-8 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400"
@@ -431,7 +506,7 @@ function confirmDeleteSection(): void {
                         {{ stats.sections }}
                     </div>
                     <p class="text-xs text-muted-foreground">
-                        Active class sections
+                        Across all grade levels
                     </p>
                 </CardContent>
             </Card>
@@ -443,7 +518,37 @@ function confirmDeleteSection(): void {
                     <CardTitle
                         class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
                     >
-                        Assigned Students
+                        Adviser Coverage
+                    </CardTitle>
+                    <div
+                        class="flex size-8 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400"
+                    >
+                        <UserCheck class="size-4" />
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div class="text-2xl font-bold tracking-tight">
+                        {{ assignedAdviserSectionsCount }} /
+                        {{ stats.sections }}
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            unassignedAdviserSectionsCount > 0
+                                ? `${unassignedAdviserSectionsCount} section(s) need an adviser`
+                                : 'All sections have an adviser'
+                        }}
+                    </p>
+                </CardContent>
+            </Card>
+
+            <Card class="border-border/80 shadow-xs">
+                <CardHeader
+                    class="flex flex-row items-center justify-between space-y-0 pb-2"
+                >
+                    <CardTitle
+                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                    >
+                        Enrolled Learners
                     </CardTitle>
                     <div
                         class="flex size-8 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
@@ -456,270 +561,486 @@ function confirmDeleteSection(): void {
                         {{ stats.students }}
                     </div>
                     <p class="text-xs text-muted-foreground">
-                        Students placed in grades &amp; sections
+                        Placed in grades &amp; sections
                     </p>
                 </CardContent>
             </Card>
         </div>
 
-        <!-- Directory Card -->
-        <Card class="border-border/80 shadow-xs">
-            <CardHeader class="gap-4 border-b border-border/70 pb-5">
-                <div>
-                    <CardTitle class="text-base">
-                        Academic Structure Directory
-                    </CardTitle>
-                    <CardDescription>
-                        Add grade levels for each school campus, then add one or
-                        more sections under each grade.
-                    </CardDescription>
-                </div>
-
-                <!-- Filters -->
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <div class="relative flex-1">
+        <!-- ERP Master-Detail Academic Structure Workspace -->
+        <Card class="gap-0 overflow-hidden border-border/80 py-0 shadow-xs">
+            <!-- Top Filter Toolbar -->
+            <div
+                class="flex flex-col gap-3 border-b border-border/70 bg-muted/20 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between"
+            >
+                <div class="flex flex-1 flex-wrap items-center gap-2.5">
+                    <div class="relative min-w-56 flex-1 sm:max-w-sm">
                         <Search
                             class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
                             v-model="search"
                             type="search"
-                            placeholder="Search by grade level or section name..."
-                            class="h-10 pl-9"
+                            placeholder="Search grade level or section..."
+                            class="h-9 bg-background pl-9 text-sm"
                         />
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        <CampusSelect
-                            v-if="canSelectCampus"
-                            v-model="tenantFilter"
-                            :campuses="campuses"
-                            :include-all-option="true"
-                            all-option-label="All campuses"
-                            placeholder="All campuses"
-                            class="w-60"
-                        />
+                    <CampusSelect
+                        v-if="canSelectCampus"
+                        v-model="tenantFilter"
+                        :campuses="campuses"
+                        :include-all-option="true"
+                        all-option-label="All campuses"
+                        placeholder="All campuses"
+                        class="w-56"
+                    />
 
-                        <Button
-                            v-if="hasActiveFilters"
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            class="h-10 gap-1.5 text-muted-foreground"
-                            @click="resetFilters"
-                        >
-                            <X class="size-4" />
-                            Reset
-                        </Button>
-                    </div>
-                </div>
-            </CardHeader>
-
-            <CardContent class="p-4 sm:p-5">
-                <div
-                    v-if="gradeLevels.length === 0"
-                    class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
-                >
-                    <div
-                        class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"
-                    >
-                        <Layers class="size-6" />
-                    </div>
-                    <div class="space-y-1">
-                        <p class="text-sm font-semibold text-foreground">
-                            No grade levels found
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {{
-                                hasActiveFilters
-                                    ? 'Try clearing or adjusting your search filters.'
-                                    : campuses.length === 0
-                                      ? 'Create a school campus first before adding grade levels and sections.'
-                                      : 'Add your first grade level (e.g., Grade 10) and its sections.'
-                            }}
-                        </p>
-                    </div>
                     <Button
-                        v-if="!hasActiveFilters && campuses.length > 0"
+                        v-if="hasActiveFilters"
+                        type="button"
+                        variant="ghost"
                         size="sm"
-                        class="mt-1 gap-1.5"
-                        @click="openCreateGradeDialog"
+                        class="h-9 gap-1.5 text-xs text-muted-foreground"
+                        @click="resetFilters"
                     >
-                        <Plus class="size-4" />
-                        Add Grade Level
+                        <X class="size-3.5" />
+                        Reset
                     </Button>
                 </div>
 
-                <div v-else class="flex flex-col gap-4">
-                    <div
-                        v-for="grade in gradeLevels"
-                        :key="grade.id"
-                        class="rounded-xl border border-border/80 bg-card p-4 transition-colors hover:border-primary/30"
+                <!-- School Level Filter Pills -->
+                <div
+                    class="flex flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-background p-1"
+                >
+                    <button
+                        type="button"
+                        class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+                        :class="
+                            levelBandFilter === 'all'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        @click="levelBandFilter = 'all'"
                     >
-                        <div
-                            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                        All Bands
+                    </button>
+                    <button
+                        v-for="option in schoolLevelOptions"
+                        :key="option.value"
+                        type="button"
+                        class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+                        :class="
+                            levelBandFilter === option.value
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        @click="levelBandFilter = option.value"
+                    >
+                        {{ option.short_label }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div
+                v-if="filteredGradeLevels.length === 0"
+                class="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center"
+            >
+                <div
+                    class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+                >
+                    <Layers class="size-6" />
+                </div>
+                <div class="space-y-1">
+                    <p class="text-sm font-semibold text-foreground">
+                        No grade levels found
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            hasActiveFilters
+                                ? 'Try clearing or adjusting your search or band filter.'
+                                : campuses.length === 0
+                                  ? 'Create a school campus first before adding grade levels and sections.'
+                                  : 'Add your first grade level (e.g., Grade 10 or 1st Year) and its sections.'
+                        }}
+                    </p>
+                </div>
+                <Button
+                    v-if="!hasActiveFilters && campuses.length > 0"
+                    size="sm"
+                    class="mt-1 gap-1.5"
+                    @click="openCreateGradeDialog"
+                >
+                    <Plus class="size-4" />
+                    Add Grade Level
+                </Button>
+            </div>
+
+            <!-- Split Master-Detail Body -->
+            <div v-else class="grid min-h-[420px] lg:grid-cols-12">
+                <!-- Left Master Pane: Grade Levels List -->
+                <div
+                    class="flex flex-col border-b border-border/70 bg-muted/10 lg:col-span-4 lg:border-r lg:border-b-0"
+                >
+                    <div
+                        class="flex items-center justify-between border-b border-border/60 px-4 py-2.5"
+                    >
+                        <span
+                            class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
                         >
-                            <div class="flex items-start gap-3">
-                                <div
-                                    class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                                >
-                                    <Layers class="size-4" />
-                                </div>
-                                <div class="flex flex-col gap-1">
-                                    <div
-                                        class="flex flex-wrap items-center gap-2"
+                            Grade Levels ({{ filteredGradeLevels.length }})
+                        </span>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                            @click="openCreateGradeDialog"
+                        >
+                            <Plus class="size-3.5" />
+                            New
+                        </button>
+                    </div>
+
+                    <div
+                        class="flex flex-col divide-y divide-border/50 overflow-y-auto lg:max-h-[540px]"
+                    >
+                        <button
+                            v-for="grade in filteredGradeLevels"
+                            :key="grade.id"
+                            type="button"
+                            class="group flex w-full items-center justify-between gap-3 border-l-3 px-4 py-3.5 text-left transition-colors"
+                            :class="
+                                selectedGrade?.id === grade.id
+                                    ? 'border-l-primary bg-primary/[0.07]'
+                                    : 'border-l-transparent hover:bg-muted/40'
+                            "
+                            @click="selectedGradeId = grade.id"
+                        >
+                            <div class="flex min-w-0 flex-col gap-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span
+                                        class="truncate text-sm font-semibold"
+                                        :class="
+                                            selectedGrade?.id === grade.id
+                                                ? 'text-primary'
+                                                : 'text-foreground'
+                                        "
                                     >
-                                        <span
-                                            class="text-base font-semibold text-foreground"
-                                        >
-                                            {{ grade.name }}
-                                        </span>
-                                        <Badge
-                                            variant="outline"
-                                            class="text-[11px]"
-                                        >
-                                            {{ grade.school_level_label }}
-                                        </Badge>
-                                        <Badge
-                                            v-if="canSelectCampus"
-                                            variant="secondary"
-                                            class="gap-1 text-[11px]"
-                                        >
-                                            <Building2 class="size-3" />
-                                            {{ grade.tenant.name }} ({{
-                                                grade.tenant.code
-                                            }})
-                                        </Badge>
-                                    </div>
-                                    <span class="text-xs text-muted-foreground">
+                                        {{ grade.name }}
+                                    </span>
+                                    <Badge
+                                        variant="outline"
+                                        class="h-5 px-1.5 text-[10px]"
+                                        :class="
+                                            schoolLevelBadgeClass(
+                                                grade.school_level,
+                                            )
+                                        "
+                                    >
+                                        {{ grade.school_level_label }}
+                                    </Badge>
+                                </div>
+                                <div
+                                    class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+                                >
+                                    <span>
                                         {{ grade.sections_count }}
                                         {{
                                             grade.sections_count === 1
                                                 ? 'section'
                                                 : 'sections'
                                         }}
-                                        &bull;
+                                    </span>
+                                    <span>&bull;</span>
+                                    <span>
                                         {{ grade.students_count }}
                                         {{
                                             grade.students_count === 1
-                                                ? 'student'
-                                                : 'students'
+                                                ? 'learner'
+                                                : 'learners'
                                         }}
                                     </span>
+                                    <span
+                                        v-if="gradeHasUnassignedSection(grade)"
+                                        class="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400"
+                                        title="Contains section(s) without an assigned class adviser"
+                                    >
+                                        &bull;
+                                        <AlertCircle class="size-3" />
+                                    </span>
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-1.5">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    class="h-8 gap-1.5 text-xs"
-                                    @click="openCreateSectionDialog(grade)"
-                                >
-                                    <Plus class="size-3.5" />
-                                    Add Section
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8"
-                                    :aria-label="`Edit ${grade.name}`"
-                                    @click="openEditGradeDialog(grade)"
-                                >
-                                    <Pencil class="size-4" />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                    :aria-label="`Delete ${grade.name}`"
-                                    @click="openDeleteGradeDialog(grade)"
-                                >
-                                    <Trash2 class="size-4" />
-                                </Button>
-                            </div>
-                        </div>
-
-                        <!-- Sections List -->
-                        <div class="mt-4 border-t border-border/60 pt-3.5">
-                            <div
-                                v-if="grade.sections.length === 0"
-                                class="flex items-center justify-between rounded-lg border border-dashed border-border/80 px-3.5 py-2.5 text-xs text-muted-foreground"
-                            >
-                                <span>
-                                    No sections added under {{ grade.name }}
-                                    yet.
-                                </span>
-                                <button
-                                    type="button"
-                                    class="font-medium text-primary hover:underline"
-                                    @click="openCreateSectionDialog(grade)"
-                                >
-                                    Add first section
-                                </button>
-                            </div>
-
-                            <div v-else class="flex flex-wrap gap-2">
-                                <div
-                                    v-for="section in grade.sections"
-                                    :key="section.id"
-                                    class="inline-flex items-center gap-2 rounded-lg border border-border/80 bg-muted/25 py-1.5 pr-1.5 pl-3 text-sm"
-                                >
-                                    <span class="font-medium text-foreground">
-                                        {{ section.name }}
-                                    </span>
-                                    <span
-                                        v-if="section.adviser"
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        &middot; {{ section.adviser.name }}
-                                    </span>
-                                    <span
-                                        class="rounded-full bg-background px-2 py-0.5 text-[11px] text-muted-foreground ring-1 ring-border/70"
-                                    >
-                                        {{ section.students_count }}
-                                    </span>
-                                    <div class="flex items-center">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            class="size-6"
-                                            :aria-label="`Edit section ${section.name}`"
-                                            @click="
-                                                openEditSectionDialog(
-                                                    grade,
-                                                    section,
-                                                )
-                                            "
-                                        >
-                                            <Pencil class="size-3" />
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            class="size-6 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                            :aria-label="`Delete section ${section.name}`"
-                                            @click="
-                                                openDeleteSectionDialog(
-                                                    grade,
-                                                    section,
-                                                )
-                                            "
-                                        >
-                                            <Trash2 class="size-3" />
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                            <ChevronRight
+                                class="size-4 shrink-0 transition-transform"
+                                :class="
+                                    selectedGrade?.id === grade.id
+                                        ? 'translate-x-0.5 text-primary'
+                                        : 'text-muted-foreground/50 group-hover:text-foreground'
+                                "
+                            />
+                        </button>
                     </div>
                 </div>
-            </CardContent>
+
+                <!-- Right Detail Pane: Selected Grade Sections Table -->
+                <div
+                    v-if="selectedGrade"
+                    class="flex flex-col lg:col-span-8"
+                >
+                    <!-- Detail Header -->
+                    <div
+                        class="flex flex-col gap-3 border-b border-border/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <div class="flex items-start gap-3">
+                            <div
+                                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                            >
+                                <Layers class="size-5" />
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2
+                                        class="text-lg font-bold tracking-tight text-foreground"
+                                    >
+                                        {{ selectedGrade.name }}
+                                    </h2>
+                                    <Badge
+                                        variant="outline"
+                                        class="text-[11px]"
+                                        :class="
+                                            schoolLevelBadgeClass(
+                                                selectedGrade.school_level,
+                                            )
+                                        "
+                                    >
+                                        {{ selectedGrade.school_level_label }}
+                                    </Badge>
+                                    <Badge
+                                        v-if="canSelectCampus"
+                                        variant="secondary"
+                                        class="gap-1 text-[11px]"
+                                    >
+                                        <Building2 class="size-3" />
+                                        {{ selectedGrade.tenant.name }}
+                                    </Badge>
+                                </div>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ selectedGrade.sections_count }}
+                                    {{
+                                        selectedGrade.sections_count === 1
+                                            ? 'section'
+                                            : 'sections'
+                                    }}
+                                    &bull;
+                                    {{ selectedGrade.students_count }} enrolled
+                                    {{
+                                        selectedGrade.students_count === 1
+                                            ? 'learner'
+                                            : 'learners'
+                                    }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <Button
+                                type="button"
+                                size="sm"
+                                class="h-8 gap-1.5 text-xs shadow-xs"
+                                @click="openCreateSectionDialog(selectedGrade)"
+                            >
+                                <Plus class="size-3.5" />
+                                Add Section
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="h-8 gap-1.5 text-xs"
+                                :aria-label="`Edit ${selectedGrade.name}`"
+                                @click="openEditGradeDialog(selectedGrade)"
+                            >
+                                <Pencil class="size-3.5" />
+                                Edit
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                class="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                :aria-label="`Delete ${selectedGrade.name}`"
+                                @click="openDeleteGradeDialog(selectedGrade)"
+                            >
+                                <Trash2 class="size-4" />
+                            </Button>
+                        </div>
+                    </div>
+
+                    <!-- Sections Table -->
+                    <div
+                        v-if="selectedGrade.sections.length === 0"
+                        class="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-14 text-center"
+                    >
+                        <div
+                            class="flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground"
+                        >
+                            <BookOpen class="size-5" />
+                        </div>
+                        <div class="space-y-1">
+                            <p class="text-sm font-semibold text-foreground">
+                                No sections in {{ selectedGrade.name }} yet
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                Add your first class section and assign a Class
+                                Adviser to start enrolling learners.
+                            </p>
+                        </div>
+                        <Button
+                            size="sm"
+                            class="gap-1.5"
+                            @click="openCreateSectionDialog(selectedGrade)"
+                        >
+                            <Plus class="size-4" />
+                            Add First Section
+                        </Button>
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr
+                                    class="border-b border-border/70 bg-muted/25 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                                >
+                                    <th class="px-5 py-3">Section</th>
+                                    <th class="px-4 py-3">Class Adviser</th>
+                                    <th class="px-4 py-3">Learners</th>
+                                    <th class="px-5 py-3 text-right">
+                                        Actions
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-border/60">
+                                <tr
+                                    v-for="section in selectedGrade.sections"
+                                    :key="section.id"
+                                    class="transition-colors hover:bg-muted/20"
+                                >
+                                    <td class="px-5 py-3.5">
+                                        <div class="flex items-center gap-2.5">
+                                            <div
+                                                class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                                            >
+                                                <BookOpen class="size-4" />
+                                            </div>
+                                            <span
+                                                class="font-semibold text-foreground"
+                                            >
+                                                {{ section.name }}
+                                            </span>
+                                        </div>
+                                    </td>
+
+                                    <td class="px-4 py-3.5">
+                                        <div
+                                            v-if="section.adviser"
+                                            class="flex items-center gap-2"
+                                        >
+                                            <Avatar class="size-7 shrink-0">
+                                                <AvatarFallback
+                                                    class="bg-amber-500/12 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+                                                >
+                                                    {{
+                                                        getInitials(
+                                                            section.adviser
+                                                                .name,
+                                                        )
+                                                    }}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div
+                                                class="flex min-w-0 flex-col leading-tight"
+                                            >
+                                                <span
+                                                    class="truncate text-xs font-medium text-foreground"
+                                                >
+                                                    {{ section.adviser.name }}
+                                                </span>
+                                                <span
+                                                    class="truncate text-[11px] text-muted-foreground"
+                                                >
+                                                    {{ section.adviser.email }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <button
+                                            v-else
+                                            type="button"
+                                            class="inline-flex items-center gap-1.5 rounded-full border border-dashed border-amber-500/50 bg-amber-500/8 px-2.5 py-1 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
+                                            @click="
+                                                openEditSectionDialog(
+                                                    selectedGrade,
+                                                    section,
+                                                )
+                                            "
+                                        >
+                                            <UserPlus class="size-3" />
+                                            Assign adviser
+                                        </button>
+                                    </td>
+
+                                    <td class="px-4 py-3.5">
+                                        <Badge
+                                            variant="secondary"
+                                            class="gap-1 font-medium tabular-nums"
+                                        >
+                                            <GraduationCap class="size-3" />
+                                            {{ section.students_count }}
+                                        </Badge>
+                                    </td>
+
+                                    <td class="px-5 py-3.5 text-right">
+                                        <div
+                                            class="inline-flex items-center justify-end gap-1"
+                                        >
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                class="size-8"
+                                                :aria-label="`Edit section ${section.name}`"
+                                                @click="
+                                                    openEditSectionDialog(
+                                                        selectedGrade,
+                                                        section,
+                                                    )
+                                                "
+                                            >
+                                                <Pencil class="size-3.5" />
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                class="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                :aria-label="`Delete section ${section.name}`"
+                                                @click="
+                                                    openDeleteSectionDialog(
+                                                        selectedGrade,
+                                                        section,
+                                                    )
+                                                "
+                                            >
+                                                <Trash2 class="size-3.5" />
+                                            </Button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </Card>
 
         <!-- Create / Edit Grade Level Dialog -->

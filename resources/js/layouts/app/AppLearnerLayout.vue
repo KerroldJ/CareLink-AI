@@ -4,17 +4,19 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     BookHeart,
     CalendarCheck2,
+    CalendarClock,
     ChevronDown,
     FileUser,
     HeartHandshake,
+    Layers,
     LayoutGrid,
     Share2,
     Ticket,
+    Users,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
-import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -30,10 +32,13 @@ import { useInitials } from '@/composables/useInitials';
 import { dashboard } from '@/routes';
 import { index as appointmentsIndex } from '@/routes/appointments';
 import { index as excusePassesIndex } from '@/routes/excuse-passes';
+import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { index as learnerRecordsIndex } from '@/routes/learner-records';
 import { index as referralsIndex } from '@/routes/referrals';
 import { index as resourcesIndex } from '@/routes/resources';
+import { index as schedulesIndex } from '@/routes/schedules';
 import { checkIn as screeningsCheckIn } from '@/routes/screenings';
+import { index as usersIndex } from '@/routes/users';
 import type { BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -61,6 +66,19 @@ const permissions = computed<string[]>(
 
 const isStudent = computed(() => roles.value.includes('student'));
 const isAdviser = computed(() => roles.value.includes('adviser'));
+const isRegistrar = computed(() => roles.value.includes('registrar'));
+
+const navAriaLabel = computed(() => {
+    if (isRegistrar.value) {
+        return 'School registrar navigation';
+    }
+
+    if (isAdviser.value) {
+        return 'Class adviser navigation';
+    }
+
+    return 'Learner navigation';
+});
 
 const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
 const { getInitials } = useInitials();
@@ -85,6 +103,24 @@ const navItems = computed<FloatingNavItem[]>(() => {
             exact: true,
         },
     ];
+
+    if (isRegistrar.value && permissions.value.includes('academics.view')) {
+        items.push({
+            title: 'Grades & Sections',
+            shortTitle: 'Grades',
+            href: gradeLevelsIndex(),
+            icon: Layers,
+        });
+    }
+
+    if (isRegistrar.value && permissions.value.includes('schedules.manage')) {
+        items.push({
+            title: 'Timetables',
+            shortTitle: 'Schedules',
+            href: schedulesIndex(),
+            icon: CalendarClock,
+        });
+    }
 
     if (isStudent.value && permissions.value.includes('screenings.take')) {
         items.push({
@@ -126,7 +162,10 @@ const navItems = computed<FloatingNavItem[]>(() => {
         });
     }
 
-    if (isAdviser.value && permissions.value.includes('records.view')) {
+    if (
+        (isAdviser.value || isRegistrar.value) &&
+        permissions.value.includes('records.view')
+    ) {
         items.push({
             title: 'Learner Records',
             shortTitle: 'Learners',
@@ -144,126 +183,124 @@ const navItems = computed<FloatingNavItem[]>(() => {
         });
     }
 
+    if (isRegistrar.value && permissions.value.includes('users.view')) {
+        items.push({
+            title: 'Users',
+            shortTitle: 'Users',
+            href: usersIndex(),
+            icon: Users,
+        });
+    }
+
     return items;
 });
 </script>
 
 <template>
     <div class="flex min-h-screen w-full flex-col bg-background">
-        <header
-            class="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md"
+        <!-- Sticky Floating Header Navigation -->
+        <div
+            class="pointer-events-none sticky top-0 z-40 mx-auto w-full max-w-7xl px-3 pt-3 sm:px-6 sm:pt-4"
         >
-            <div
-                class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6"
+            <header
+                class="pointer-events-auto flex flex-col gap-2 rounded-2xl border border-primary/25 bg-gradient-to-b from-sky-50/95 via-white/95 to-teal-50/95 px-3 py-2.5 shadow-[0_12px_36px_-8px_rgba(14,116,144,0.22),0_4px_12px_-2px_rgba(15,23,42,0.07)] ring-1 ring-primary/15 backdrop-blur-xl dark:border-primary/30 dark:bg-slate-900/95 dark:bg-none dark:shadow-[0_14px_36px_-8px_rgba(0,0,0,0.6)] dark:ring-primary/20 xl:flex-row xl:items-center xl:justify-between xl:gap-4 xl:rounded-full xl:px-4 xl:py-2"
             >
-                <div class="flex min-w-0 items-center gap-3">
+                <!-- Top Row (Logo + Right Controls; Desktop Left) -->
+                <div
+                    class="flex items-center justify-between gap-3 xl:contents"
+                >
                     <Link
                         :href="dashboard()"
-                        class="flex shrink-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        class="flex shrink-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:order-1"
                     >
                         <AppLogo />
                     </Link>
 
-                    <template v-if="breadcrumbs && breadcrumbs.length > 0">
-                        <span
-                            class="hidden h-5 w-px bg-border/80 sm:inline-block"
-                            aria-hidden="true"
-                        />
-                        <div class="hidden min-w-0 sm:block">
-                            <Breadcrumbs :breadcrumbs="breadcrumbs" />
-                        </div>
-                    </template>
-                </div>
+                    <div
+                        class="flex shrink-0 items-center gap-1.5 sm:gap-2 xl:order-3"
+                    >
+                        <NotificationBell />
 
-                <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                    <NotificationBell />
-
-                    <DropdownMenu v-if="user">
-                        <DropdownMenuTrigger as-child>
-                            <Button
-                                variant="ghost"
-                                class="h-10 gap-2 rounded-full px-1.5 hover:bg-accent/70 sm:pr-3"
-                                data-test="floating-nav-user-button"
-                            >
-                                <Avatar
-                                    class="size-8 overflow-hidden rounded-full ring-1 ring-border/70"
+                        <DropdownMenu v-if="user">
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    variant="ghost"
+                                    class="h-9 gap-2 rounded-full px-1.5 hover:bg-primary/10 sm:pr-3"
+                                    data-test="floating-nav-user-button"
                                 >
-                                    <AvatarImage
-                                        v-if="showAvatar"
-                                        :src="user.avatar!"
-                                        :alt="user.name"
-                                    />
-                                    <AvatarFallback
-                                        class="bg-primary/10 text-xs font-semibold text-primary"
+                                    <Avatar
+                                        class="size-7 overflow-hidden rounded-full ring-1 ring-primary/20"
                                     >
-                                        {{ getInitials(user.name) }}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <span
-                                    class="hidden max-w-36 truncate text-sm font-medium text-foreground sm:inline"
-                                >
-                                    {{ user.name }}
-                                </span>
-                                <ChevronDown
-                                    class="hidden size-3.5 text-muted-foreground sm:inline"
-                                />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            align="end"
-                            :side-offset="8"
-                            class="w-56 rounded-xl"
-                        >
-                            <UserMenuContent :user="user" />
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                                        <AvatarImage
+                                            v-if="showAvatar"
+                                            :src="user.avatar!"
+                                            :alt="user.name"
+                                        />
+                                        <AvatarFallback
+                                            class="bg-primary/10 text-xs font-semibold text-primary"
+                                        >
+                                            {{ getInitials(user.name) }}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <span
+                                        class="hidden max-w-32 truncate text-xs font-medium text-foreground sm:inline"
+                                    >
+                                        {{ user.name }}
+                                    </span>
+                                    <ChevronDown
+                                        class="hidden size-3.5 text-muted-foreground sm:inline"
+                                    />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                :side-offset="8"
+                                class="w-56 rounded-xl"
+                            >
+                                <UserMenuContent :user="user" />
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
-            </div>
-        </header>
+
+                <!-- Floating Header Menu Links (Centered on Desktop, Scrollable Row Below on Tablet/Mobile) -->
+                <nav
+                    :aria-label="navAriaLabel"
+                    class="flex max-w-full items-center gap-1 overflow-x-auto border-t border-primary/15 pt-2 xl:order-2 xl:border-t-0 xl:pt-0"
+                >
+                    <Link
+                        v-for="item in navItems"
+                        :key="item.title"
+                        :href="item.href"
+                        prefetch
+                        :aria-current="isActiveItem(item) ? 'page' : undefined"
+                        class="group flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-3.5"
+                        :class="
+                            isActiveItem(item)
+                                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30 ring-1 ring-primary/20'
+                                : 'text-slate-600 hover:bg-primary/10 hover:text-primary dark:text-slate-300 dark:hover:bg-primary/20 dark:hover:text-white'
+                        "
+                    >
+                        <component
+                            :is="item.icon"
+                            class="size-3.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+                        />
+                        <span class="whitespace-nowrap sm:hidden">
+                            {{ item.shortTitle }}
+                        </span>
+                        <span class="hidden whitespace-nowrap sm:inline">
+                            {{ item.title }}
+                        </span>
+                    </Link>
+                </nav>
+            </header>
+        </div>
 
         <main
-            class="mx-auto flex w-full max-w-6xl flex-1 flex-col overflow-x-clip pb-28 sm:pb-32"
+            class="mx-auto flex w-full max-w-7xl flex-1 flex-col overflow-x-clip pt-2 pb-10"
         >
             <slot />
         </main>
-
-        <div
-            class="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 sm:bottom-5 sm:px-6"
-        >
-            <nav
-                :aria-label="
-                    isAdviser
-                        ? 'Class adviser navigation'
-                        : 'Learner navigation'
-                "
-                class="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-primary/25 bg-gradient-to-b from-sky-50/95 via-white/95 to-teal-50/95 p-1.5 shadow-[0_12px_36px_-6px_rgba(14,116,144,0.24),0_4px_12px_-2px_rgba(15,23,42,0.08)] ring-1 ring-primary/15 backdrop-blur-xl dark:border-primary/30 dark:bg-slate-900/95 dark:bg-none dark:shadow-[0_14px_36px_-6px_rgba(0,0,0,0.6)] dark:ring-primary/20 sm:gap-1.5 sm:p-2"
-            >
-                <Link
-                    v-for="item in navItems"
-                    :key="item.title"
-                    :href="item.href"
-                    prefetch
-                    :aria-current="isActiveItem(item) ? 'page' : undefined"
-                    class="group flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
-                    :class="
-                        isActiveItem(item)
-                            ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 ring-1 ring-primary/20'
-                            : 'text-slate-600 hover:bg-primary/10 hover:text-primary dark:text-slate-300 dark:hover:bg-primary/20 dark:hover:text-white'
-                    "
-                >
-                    <component
-                        :is="item.icon"
-                        class="size-4 shrink-0 transition-transform duration-200 group-hover:scale-105"
-                    />
-                    <span class="whitespace-nowrap sm:hidden">
-                        {{ item.shortTitle }}
-                    </span>
-                    <span class="hidden whitespace-nowrap sm:inline">
-                        {{ item.title }}
-                    </span>
-                </Link>
-            </nav>
-        </div>
 
         <Toaster />
     </div>
