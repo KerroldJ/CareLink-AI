@@ -4,10 +4,8 @@ import {
     Building2,
     CheckCircle2,
     GraduationCap,
-    Mail,
     MapPin,
     Pencil,
-    Phone,
     Plus,
     Search,
     ShieldCheck,
@@ -27,7 +25,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -118,29 +115,16 @@ function resetFilters(): void {
 const isFormDialogOpen = ref(false);
 const editingTenant = ref<TenantRecord | null>(null);
 const codeTouched = ref(false);
-const slugTouched = ref(false);
 
 const tenantForm = useForm({
-    name: '',
     code: '',
+    name: '',
     school_id_code: '',
-    slug: '',
     address: '',
     municipality: '',
     district: '',
     school_level: 'integrated',
-    contact_email: '',
-    contact_phone: '',
-    is_active: true,
 });
-
-function slugify(value: string): string {
-    return value
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-}
 
 function generateCodePreview(name: string): string {
     const words = name
@@ -165,14 +149,8 @@ function generateCodePreview(name: string): string {
 watch(
     () => tenantForm.name,
     (newName) => {
-        if (!editingTenant.value) {
-            if (!codeTouched.value) {
-                tenantForm.code = generateCodePreview(newName);
-            }
-
-            if (!slugTouched.value) {
-                tenantForm.slug = slugify(newName);
-            }
+        if (!editingTenant.value && !codeTouched.value) {
+            tenantForm.code = generateCodePreview(newName);
         }
     },
 );
@@ -180,20 +158,15 @@ watch(
 function openCreateDialog(): void {
     editingTenant.value = null;
     codeTouched.value = false;
-    slugTouched.value = false;
     tenantForm.clearErrors();
     tenantForm.defaults({
-        name: '',
         code: '',
+        name: '',
         school_id_code: '',
-        slug: '',
         address: '',
         municipality: '',
         district: '',
         school_level: 'integrated',
-        contact_email: '',
-        contact_phone: '',
-        is_active: true,
     });
     tenantForm.reset();
     isFormDialogOpen.value = true;
@@ -202,20 +175,15 @@ function openCreateDialog(): void {
 function openEditDialog(tenant: TenantRecord): void {
     editingTenant.value = tenant;
     codeTouched.value = true;
-    slugTouched.value = true;
     tenantForm.clearErrors();
     tenantForm.defaults({
-        name: tenant.name,
         code: tenant.code,
+        name: tenant.name,
         school_id_code: tenant.school_id_code ?? '',
-        slug: tenant.slug,
         address: tenant.address ?? '',
         municipality: tenant.municipality ?? '',
         district: tenant.district ?? '',
         school_level: tenant.school_level || 'integrated',
-        contact_email: tenant.contact_email ?? '',
-        contact_phone: tenant.contact_phone ?? '',
-        is_active: tenant.is_active,
     });
     tenantForm.reset();
     isFormDialogOpen.value = true;
@@ -430,7 +398,7 @@ function confirmDelete(): void {
                         <Input
                             v-model="search"
                             type="search"
-                            placeholder="Search by campus name, code, address, or email..."
+                            placeholder="Search by campus name, code, or address..."
                             class="h-10 pl-9"
                         />
                     </div>
@@ -506,7 +474,7 @@ function confirmDelete(): void {
                                 class="border-b border-border/70 bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase"
                             >
                                 <th class="px-5 py-3.5">School Campus</th>
-                                <th class="px-5 py-3.5">Contact</th>
+                                <th class="px-5 py-3.5">Location</th>
                                 <th class="px-5 py-3.5">
                                     Campus Head / Principal
                                 </th>
@@ -544,9 +512,19 @@ function confirmDelete(): void {
                                                 </Badge>
                                             </div>
                                             <span
+                                                v-if="
+                                                    tenant.school_level_label ||
+                                                    tenant.school_id_code
+                                                "
                                                 class="text-xs text-muted-foreground"
                                             >
-                                                /{{ tenant.slug }}
+                                                {{ tenant.school_level_label
+                                                }}<template
+                                                    v-if="tenant.school_id_code"
+                                                >
+                                                    &bull; ID:
+                                                    {{ tenant.school_id_code }}
+                                                </template>
                                             </span>
                                         </div>
                                     </div>
@@ -564,28 +542,30 @@ function confirmDelete(): void {
                                             {{ tenant.address }}
                                         </span>
                                         <span
-                                            v-if="tenant.contact_email"
-                                            class="inline-flex items-center gap-1.5"
+                                            v-if="
+                                                tenant.municipality ||
+                                                tenant.district
+                                            "
+                                            class="text-muted-foreground/80"
                                         >
-                                            <Mail class="size-3.5 shrink-0" />
-                                            {{ tenant.contact_email }}
-                                        </span>
-                                        <span
-                                            v-if="tenant.contact_phone"
-                                            class="inline-flex items-center gap-1.5"
-                                        >
-                                            <Phone class="size-3.5 shrink-0" />
-                                            {{ tenant.contact_phone }}
+                                            {{
+                                                [
+                                                    tenant.municipality,
+                                                    tenant.district,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')
+                                            }}
                                         </span>
                                         <span
                                             v-if="
                                                 !tenant.address &&
-                                                !tenant.contact_email &&
-                                                !tenant.contact_phone
+                                                !tenant.municipality &&
+                                                !tenant.district
                                             "
                                             class="text-muted-foreground/70"
                                         >
-                                            No contact details
+                                            No location details
                                         </span>
                                     </div>
                                 </td>
@@ -635,26 +615,12 @@ function confirmDelete(): void {
                                             </div>
                                         </Link>
                                     </div>
-                                    <div
+                                    <span
                                         v-else
-                                        class="flex flex-col gap-1 text-xs"
+                                        class="text-xs text-muted-foreground/75"
                                     >
-                                        <span class="text-muted-foreground/75">
-                                            Unassigned
-                                        </span>
-                                        <Link
-                                            :href="
-                                                usersIndex({
-                                                    query: {
-                                                        tenant_id: tenant.id,
-                                                    },
-                                                })
-                                            "
-                                            class="w-fit font-medium text-primary hover:underline"
-                                        >
-                                            Assign principal
-                                        </Link>
-                                    </div>
+                                        Unassigned
+                                    </span>
                                 </td>
 
                                 <td class="px-5 py-4 align-top">
@@ -756,7 +722,10 @@ function confirmDelete(): void {
 
         <!-- Create / Edit School Campus Dialog -->
         <Dialog v-model:open="isFormDialogOpen">
-            <DialogContent class="sm:max-w-lg" @open-auto-focus.prevent>
+            <DialogContent
+                class="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+                @open-auto-focus.prevent
+            >
                 <DialogHeader>
                     <DialogTitle>
                         {{
@@ -768,22 +737,37 @@ function confirmDelete(): void {
                     <DialogDescription>
                         {{
                             editingTenant
-                                ? 'Update school campus identity, contact information, or active status.'
+                                ? 'Update school campus identity, classification, and location details.'
                                 : 'Register a new school campus tenant to manage its principals, counselors, and students.'
                         }}
                     </DialogDescription>
                 </DialogHeader>
 
                 <form
-                    class="grid gap-4 py-2"
+                    class="flex flex-col gap-4 py-2"
                     @submit.prevent="submitTenantForm"
                 >
-                    <div class="grid gap-2">
+                    <div class="flex flex-col gap-2">
+                        <Label for="tenant-code">
+                            Campus code
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <Input
+                            id="tenant-code"
+                            v-model="tenantForm.code"
+                            required
+                            placeholder="e.g., CL-NORTH"
+                            class="font-mono uppercase"
+                            :aria-invalid="Boolean(tenantForm.errors.code)"
+                            @input="codeTouched = true"
+                        />
+                        <InputError :message="tenantForm.errors.code" />
+                    </div>
+
+                    <div class="flex flex-col gap-2">
                         <Label for="tenant-name">
                             Campus name
-                            <span class="font-normal text-destructive"
-                                >(required)</span
-                            >
+                            <span class="text-destructive">*</span>
                         </Label>
                         <Input
                             id="tenant-name"
@@ -795,191 +779,98 @@ function confirmDelete(): void {
                         <InputError :message="tenantForm.errors.name" />
                     </div>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-2">
-                            <Label for="tenant-code">
-                                Campus code
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <Input
-                                id="tenant-code"
-                                v-model="tenantForm.code"
-                                required
-                                placeholder="e.g., CL-NORTH"
-                                class="font-mono uppercase"
-                                :aria-invalid="Boolean(tenantForm.errors.code)"
-                                @input="codeTouched = true"
-                            />
-                            <InputError :message="tenantForm.errors.code" />
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="tenant-slug">
-                                Campus slug
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <Input
-                                id="tenant-slug"
-                                v-model="tenantForm.slug"
-                                required
-                                placeholder="e.g., carelink-north-high"
-                                :aria-invalid="Boolean(tenantForm.errors.slug)"
-                                @input="slugTouched = true"
-                            />
-                            <InputError :message="tenantForm.errors.slug" />
-                        </div>
+                    <div class="flex flex-col gap-2">
+                        <Label for="tenant-school-id">
+                            DepEd School ID
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <Input
+                            id="tenant-school-id"
+                            v-model="tenantForm.school_id_code"
+                            required
+                            placeholder="e.g., 304401"
+                            class="font-mono"
+                            :aria-invalid="
+                                Boolean(tenantForm.errors.school_id_code)
+                            "
+                        />
+                        <InputError
+                            :message="tenantForm.errors.school_id_code"
+                        />
                     </div>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-2">
-                            <Label for="tenant-school-id">
-                                DepEd School ID (optional)
-                            </Label>
-                            <Input
-                                id="tenant-school-id"
-                                v-model="tenantForm.school_id_code"
-                                placeholder="e.g., 304401"
-                                class="font-mono"
-                                :aria-invalid="
-                                    Boolean(tenantForm.errors.school_id_code)
-                                "
-                            />
-                            <InputError
-                                :message="tenantForm.errors.school_id_code"
-                            />
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="tenant-school-level">
-                                School level
-                            </Label>
-                            <Select v-model="tenantForm.school_level">
-                                <SelectTrigger
-                                    id="tenant-school-level"
-                                    class="h-10 w-full"
+                    <div class="flex flex-col gap-2">
+                        <Label for="tenant-school-level">
+                            School level
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <Select v-model="tenantForm.school_level" required>
+                            <SelectTrigger
+                                id="tenant-school-level"
+                                class="h-10 w-full"
+                            >
+                                <SelectValue
+                                    placeholder="Select school level"
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="option in schoolLevelOptions"
+                                    :key="option.value"
+                                    :value="option.value"
                                 >
-                                    <SelectValue
-                                        placeholder="Select school level"
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="option in schoolLevelOptions"
-                                        :key="option.value"
-                                        :value="option.value"
-                                    >
-                                        {{ option.label }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <InputError
-                                :message="tenantForm.errors.school_level"
-                            />
-                        </div>
+                                    {{ option.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <InputError :message="tenantForm.errors.school_level" />
                     </div>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-2">
-                            <Label for="tenant-municipality">
-                                Municipality (optional)
-                            </Label>
-                            <Input
-                                id="tenant-municipality"
-                                v-model="tenantForm.municipality"
-                                placeholder="e.g., Kabacan"
-                                :aria-invalid="
-                                    Boolean(tenantForm.errors.municipality)
-                                "
-                            />
-                            <InputError
-                                :message="tenantForm.errors.municipality"
-                            />
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="tenant-district">
-                                District (optional)
-                            </Label>
-                            <Input
-                                id="tenant-district"
-                                v-model="tenantForm.district"
-                                placeholder="e.g., Kabacan North"
-                                :aria-invalid="
-                                    Boolean(tenantForm.errors.district)
-                                "
-                            />
-                            <InputError :message="tenantForm.errors.district" />
-                        </div>
+                    <div class="flex flex-col gap-2">
+                        <Label for="tenant-district">
+                            Province
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <Input
+                            id="tenant-district"
+                            v-model="tenantForm.district"
+                            required
+                            placeholder="e.g., Cotabato"
+                            :aria-invalid="Boolean(tenantForm.errors.district)"
+                        />
+                        <InputError :message="tenantForm.errors.district" />
                     </div>
 
-                    <div class="grid gap-2">
-                        <Label for="tenant-address">Address (optional)</Label>
+                    <div class="flex flex-col gap-2">
+                        <Label for="tenant-municipality">
+                            City / Municipality
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <Input
+                            id="tenant-municipality"
+                            v-model="tenantForm.municipality"
+                            required
+                            placeholder="e.g., Kabacan"
+                            :aria-invalid="
+                                Boolean(tenantForm.errors.municipality)
+                            "
+                        />
+                        <InputError :message="tenantForm.errors.municipality" />
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <Label for="tenant-address">
+                            Complete Address
+                            <span class="text-destructive">*</span>
+                        </Label>
                         <Input
                             id="tenant-address"
                             v-model="tenantForm.address"
-                            placeholder="Street address, city"
+                            required
+                            placeholder="e.g., Poblacion, Kabacan, Cotabato"
                             :aria-invalid="Boolean(tenantForm.errors.address)"
                         />
                         <InputError :message="tenantForm.errors.address" />
-                    </div>
-
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-2">
-                            <Label for="tenant-email"
-                                >Contact email (optional)</Label
-                            >
-                            <Input
-                                id="tenant-email"
-                                v-model="tenantForm.contact_email"
-                                type="email"
-                                placeholder="guidance@campus.edu"
-                                :aria-invalid="
-                                    Boolean(tenantForm.errors.contact_email)
-                                "
-                            />
-                            <InputError
-                                :message="tenantForm.errors.contact_email"
-                            />
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="tenant-phone"
-                                >Contact phone (optional)</Label
-                            >
-                            <Input
-                                id="tenant-phone"
-                                v-model="tenantForm.contact_phone"
-                                placeholder="(02) 8123-4567"
-                                :aria-invalid="
-                                    Boolean(tenantForm.errors.contact_phone)
-                                "
-                            />
-                            <InputError
-                                :message="tenantForm.errors.contact_phone"
-                            />
-                        </div>
-                    </div>
-
-                    <div
-                        class="flex items-center gap-2.5 rounded-lg border border-border/70 bg-muted/30 px-3.5 py-2.5"
-                    >
-                        <Checkbox
-                            id="tenant-active"
-                            :model-value="tenantForm.is_active"
-                            @update:model-value="
-                                (val) => (tenantForm.is_active = Boolean(val))
-                            "
-                        />
-                        <Label
-                            for="tenant-active"
-                            class="cursor-pointer text-sm font-medium select-none"
-                        >
-                            Campus is active
-                        </Label>
                     </div>
 
                     <DialogFooter class="gap-2 pt-2">

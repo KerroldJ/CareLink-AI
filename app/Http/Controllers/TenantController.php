@@ -9,6 +9,7 @@ use App\Http\Requests\Tenants\StoreTenantRequest;
 use App\Http\Requests\Tenants\UpdateTenantRequest;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Audit\AuditLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +19,8 @@ use Inertia\Response;
 
 class TenantController extends Controller
 {
+    public function __construct(private readonly AuditLogService $auditLog) {}
+
     /**
      * Display the school campuses directory.
      */
@@ -38,7 +41,8 @@ class TenantController extends Controller
             ->search($search)
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
-            ->orderBy('name')
+            ->latest()
+            ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString()
             ->through(fn (Tenant $tenant): array => [
@@ -100,6 +104,11 @@ class TenantController extends Controller
     {
         $tenant = Tenant::query()->create($request->validated());
 
+        $this->auditLog->logCreated(
+            model: $tenant,
+            description: sprintf('Created school campus "%s" (%s).', $tenant->name, $tenant->code),
+        );
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => __('School campus ":name" created.', ['name' => $tenant->name]),
@@ -113,7 +122,15 @@ class TenantController extends Controller
      */
     public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
     {
+        $oldValues = $tenant->getAttributes();
+
         $tenant->update($request->validated());
+
+        $this->auditLog->logUpdated(
+            model: $tenant,
+            oldValues: $oldValues,
+            description: sprintf('Updated school campus "%s" (%s).', $tenant->name, $tenant->code),
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -139,9 +156,17 @@ class TenantController extends Controller
         }
 
         $deletedName = $tenant->name;
+        $deletedCode = $tenant->code;
         $deletedId = $tenant->getKey();
+        $oldValues = $tenant->getAttributes();
 
         $tenant->delete();
+
+        $this->auditLog->logDeleted(
+            model: $tenant,
+            oldValues: $oldValues,
+            description: sprintf('Deleted school campus "%s" (%s).', $deletedName, $deletedCode),
+        );
 
         if ($request->hasSession() && (int) $request->session()->get(ResolveCurrentTenant::SESSION_KEY) === (int) $deletedId) {
             $request->session()->forget(ResolveCurrentTenant::SESSION_KEY);

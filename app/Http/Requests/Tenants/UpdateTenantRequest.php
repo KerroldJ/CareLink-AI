@@ -43,9 +43,15 @@ class UpdateTenantRequest extends FormRequest
             'municipality' => trim((string) $this->input('municipality', '')) ?: null,
             'district' => trim((string) $this->input('district', '')) ?: null,
             'school_level' => trim((string) $this->input('school_level', '')) ?: SchoolLevel::Integrated->value,
-            'contact_email' => $rawEmail !== '' ? strtolower($rawEmail) : null,
-            'contact_phone' => trim((string) $this->input('contact_phone', '')) ?: null,
-            'is_active' => $this->boolean('is_active'),
+            'contact_email' => $this->has('contact_email')
+                ? ($rawEmail !== '' ? strtolower($rawEmail) : null)
+                : ($tenant instanceof Tenant ? $tenant->contact_email : null),
+            'contact_phone' => $this->has('contact_phone')
+                ? (trim((string) $this->input('contact_phone', '')) ?: null)
+                : ($tenant instanceof Tenant ? $tenant->contact_phone : null),
+            'is_active' => $this->has('is_active')
+                ? $this->boolean('is_active')
+                : ($tenant instanceof Tenant ? $tenant->is_active : true),
         ]);
     }
 

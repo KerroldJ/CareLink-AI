@@ -40,16 +40,22 @@ class UpdateGradeLevelRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $actor = $this->user();
         /** @var GradeLevel|null $gradeLevel */
         $gradeLevel = $this->route('grade_level');
         $rawSortOrder = $this->input('sort_order');
         $rawSchoolLevel = trim((string) $this->input('school_level', ''));
+        $campusLevel = $actor?->tenant?->school_level;
+
+        $resolvedSchoolLevel = $campusLevel !== null && $campusLevel !== SchoolLevel::Integrated
+            ? $campusLevel->value
+            : ($rawSchoolLevel !== ''
+                ? $rawSchoolLevel
+                : ($gradeLevel?->school_level->value ?? SchoolLevel::JuniorHigh->value));
 
         $this->merge([
             'name' => trim((string) $this->input('name', '')),
-            'school_level' => $rawSchoolLevel !== ''
-                ? $rawSchoolLevel
-                : ($gradeLevel?->school_level->value ?? SchoolLevel::JuniorHigh->value),
+            'school_level' => $resolvedSchoolLevel,
             'sort_order' => is_numeric($rawSortOrder) ? (int) $rawSortOrder : 0,
         ]);
     }

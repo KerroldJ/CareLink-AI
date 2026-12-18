@@ -106,10 +106,18 @@ defineProps<{
 
             <div
                 v-if="canRegister"
-                class="text-center text-sm text-muted-foreground"
+                class="flex flex-col gap-1.5 text-center text-sm text-muted-foreground"
             >
-                New to CareLink-AI?
-                <TextLink href="/register">Create an account</TextLink>
+                <div>
+                    Are you a student?
+                    <TextLink href="/register"
+                        >Create a learner account</TextLink
+                    >
+                </div>
+                <p class="text-xs text-muted-foreground/85">
+                    Faculty &amp; staff accounts are provisioned by your school
+                    administrator.
+                </p>
             </div>
             <p v-else class="text-center text-xs text-muted-foreground">
                 Accounts are provisioned by your school. Contact your School

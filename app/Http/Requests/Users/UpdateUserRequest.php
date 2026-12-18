@@ -134,7 +134,15 @@ class UpdateUserRequest extends FormRequest
                     ->where('tenant_id', $tenantId)
                     ->where('grade_level_id', $gradeLevelId),
             ],
-            'employee_id' => [Rule::requiredIf($isEmployee), 'nullable', 'string', 'max:64'],
+            'employee_id' => [
+                Rule::requiredIf($isEmployee),
+                'nullable',
+                'string',
+                'max:64',
+                Rule::unique(User::class, 'employee_id')
+                    ->where('tenant_id', $tenantId)
+                    ->ignore($target->getKey()),
+            ],
         ];
     }
 

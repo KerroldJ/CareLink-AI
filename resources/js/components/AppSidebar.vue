@@ -13,6 +13,7 @@ import {
     HeartHandshake,
     Layers,
     LayoutGrid,
+    ScrollText,
     Share2,
     Sparkles,
     Ticket,
@@ -35,6 +36,7 @@ import { dashboard } from '@/routes';
 import { index as alertsIndex } from '@/routes/alerts';
 import { index as analyticsIndex } from '@/routes/analytics';
 import { index as appointmentsIndex } from '@/routes/appointments';
+import { index as auditLogsIndex } from '@/routes/audit-logs';
 import { index as availabilityIndex } from '@/routes/availability';
 import { index as casesIndex } from '@/routes/cases';
 import { index as excusePassesIndex } from '@/routes/excuse-passes';
@@ -142,6 +144,12 @@ const canViewAnalytics = computed(
 
 const canViewResources = computed(() =>
     permissions.value.includes('resources.view'),
+);
+
+const canViewAuditLogs = computed(
+    () =>
+        (roles.value.includes('admin') || isCampusAcademicStaff.value) &&
+        permissions.value.includes('audit_logs.view'),
 );
 
 const navGroups = computed<NavGroup[]>(() => {
@@ -308,6 +316,19 @@ const navGroups = computed<NavGroup[]>(() => {
                     title: 'Users',
                     href: usersIndex(),
                     icon: Users,
+                },
+            ],
+        });
+    }
+
+    if (canViewAuditLogs.value) {
+        groups.push({
+            label: 'Audit & Governance',
+            items: [
+                {
+                    title: 'Audit Logs',
+                    href: auditLogsIndex(),
+                    icon: ScrollText,
                 },
             ],
         });

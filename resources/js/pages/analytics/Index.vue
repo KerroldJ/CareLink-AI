@@ -156,11 +156,11 @@ watch([daysFilter, schoolLevelFilter, municipalityFilter], () => {
     });
 });
 
-const csvDownloadUrl = computed(() =>
-    exportCsv({ query: exportQuery.value }).url,
+const csvDownloadUrl = computed(
+    () => exportCsv({ query: exportQuery.value }).url,
 );
-const pdfDownloadUrl = computed(() =>
-    exportPdf({ query: exportQuery.value }).url,
+const pdfDownloadUrl = computed(
+    () => exportPdf({ query: exportQuery.value }).url,
 );
 
 const trendChartData = computed(() => ({
@@ -474,32 +474,6 @@ function heatBarClass(index: number): string {
             </Card>
         </div>
 
-        <!-- Case Lifecycle Funnel -->
-        <Card class="border-border/80 shadow-xs">
-            <CardHeader class="border-b border-border/70 pb-4">
-                <CardTitle class="text-base">
-                    Case Lifecycle Funnel (6-Stage RA 12080 Workflow)
-                </CardTitle>
-            </CardHeader>
-            <CardContent class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
-                <div
-                    v-for="stage in caseLifecycle"
-                    :key="stage.status"
-                    class="flex flex-col gap-1 rounded-xl border border-border/80 bg-muted/20 p-3.5"
-                >
-                    <span class="text-[10px] font-semibold uppercase text-muted-foreground">
-                        Stage {{ stage.step }}
-                    </span>
-                    <span class="text-2xl font-bold text-foreground">
-                        {{ stage.count }}
-                    </span>
-                    <span class="text-xs text-muted-foreground">
-                        {{ stage.label }}
-                    </span>
-                </div>
-            </CardContent>
-        </Card>
-
         <!-- SDO Cotabato Geographic Municipality Heatmap (Division View) -->
         <Card
             v-if="isDivisionScope && municipalityHeatmap.length > 0"
@@ -515,9 +489,7 @@ function heatBarClass(index: number): string {
                     psychosocial staffing and resource allocation.
                 </CardDescription>
             </CardHeader>
-            <CardContent
-                class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
-            >
+            <CardContent class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div
                     v-for="mun in municipalityHeatmap"
                     :key="mun.municipality"
@@ -528,7 +500,10 @@ function heatBarClass(index: number): string {
                         <span class="text-sm font-bold">
                             {{ mun.municipality }}
                         </span>
-                        <Badge variant="outline" class="bg-background/80 text-[10px]">
+                        <Badge
+                            variant="outline"
+                            class="bg-background/80 text-[10px]"
+                        >
                             {{ mun.demand_tier }}
                         </Badge>
                     </div>
@@ -558,7 +533,9 @@ function heatBarClass(index: number): string {
             </CardHeader>
             <CardContent class="overflow-x-auto p-0">
                 <table class="w-full text-left text-xs">
-                    <thead class="border-b border-border/70 bg-muted/30 text-[11px] uppercase text-muted-foreground">
+                    <thead
+                        class="border-b border-border/70 bg-muted/30 text-[11px] text-muted-foreground uppercase"
+                    >
                         <tr>
                             <th class="px-4 py-3">School Campus</th>
                             <th class="px-4 py-3">Municipality</th>
@@ -577,7 +554,9 @@ function heatBarClass(index: number): string {
                         >
                             <td class="px-4 py-3 font-medium text-foreground">
                                 {{ school.name }}
-                                <span class="ml-1 font-mono text-[10px] text-muted-foreground">
+                                <span
+                                    class="ml-1 font-mono text-[10px] text-muted-foreground"
+                                >
                                     ({{ school.code }})
                                 </span>
                             </td>
@@ -592,7 +571,9 @@ function heatBarClass(index: number): string {
                             <td class="px-4 py-3 text-right font-mono">
                                 {{ school.screenings_count }}
                             </td>
-                            <td class="px-4 py-3 text-right font-mono font-semibold text-destructive">
+                            <td
+                                class="px-4 py-3 text-right font-mono font-semibold text-destructive"
+                            >
                                 {{ school.urgent_count }}
                             </td>
                             <td class="px-4 py-3 text-right font-mono">
@@ -600,7 +581,9 @@ function heatBarClass(index: number): string {
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex items-center gap-2">
-                                    <div class="h-2 w-24 overflow-hidden rounded-full bg-muted">
+                                    <div
+                                        class="h-2 w-24 overflow-hidden rounded-full bg-muted"
+                                    >
                                         <div
                                             class="h-full rounded-full"
                                             :class="

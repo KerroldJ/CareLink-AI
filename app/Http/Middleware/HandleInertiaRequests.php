@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\ImpersonationController;
 use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Middleware;
@@ -46,10 +48,34 @@ class HandleInertiaRequests extends Middleware
         }
 
         $currentTenant = Tenant::current();
+        $impersonator = null;
+
+        if ($user !== null && $request->hasSession()) {
+            $impersonatorId = $request->session()->get(ImpersonationController::SESSION_KEY);
+
+            if (is_numeric($impersonatorId)) {
+                $impersonator = User::query()
+                    ->select(['id', 'name', 'email'])
+                    ->find((int) $impersonatorId);
+            }
+        }
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'impersonation' => $impersonator !== null
+                ? [
+                    'isImpersonating' => true,
+                    'impersonator' => [
+                        'id' => $impersonator->id,
+                        'name' => $impersonator->name,
+                        'email' => $impersonator->email,
+                    ],
+                ]
+                : [
+                    'isImpersonating' => false,
+                    'impersonator' => null,
+                ],
             'auth' => [
                 'user' => $user !== null
                     ? [

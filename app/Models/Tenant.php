@@ -17,6 +17,7 @@ use Spatie\Multitenancy\Models\Tenant as BaseTenant;
  * @property int $id
  * @property string $name
  * @property string $code
+ * @property string|null $enrollment_code
  * @property string|null $school_id_code
  * @property string $slug
  * @property string|null $address
@@ -28,12 +29,14 @@ use Spatie\Multitenancy\Models\Tenant as BaseTenant;
  * @property string|null $contact_email
  * @property string|null $contact_phone
  * @property bool $is_active
+ * @property bool $allow_student_registration
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable([
     'name',
     'code',
+    'enrollment_code',
     'school_id_code',
     'slug',
     'address',
@@ -45,11 +48,21 @@ use Spatie\Multitenancy\Models\Tenant as BaseTenant;
     'contact_email',
     'contact_phone',
     'is_active',
+    'allow_student_registration',
 ])]
 class Tenant extends BaseTenant
 {
     /** @use HasFactory<TenantFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $tenant): void {
+            if (empty($tenant->enrollment_code)) {
+                $tenant->enrollment_code = static::generateUniqueEnrollmentCode($tenant->code ?: $tenant->name);
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -60,10 +73,26 @@ class Tenant extends BaseTenant
     {
         return [
             'is_active' => 'boolean',
+            'allow_student_registration' => 'boolean',
             'school_level' => SchoolLevel::class,
             'latitude' => 'float',
             'longitude' => 'float',
         ];
+    }
+
+    /**
+     * Generate a unique rotatable student enrollment code for a campus.
+     */
+    public static function generateUniqueEnrollmentCode(string $campusCode): string
+    {
+        $prefix = strtoupper(preg_replace('/[^A-Z0-9]/', '', Str::ascii($campusCode)) ?: 'CAMPUS');
+        $prefix = substr($prefix, 0, 8);
+
+        do {
+            $candidate = $prefix.'-'.strtoupper(Str::random(6));
+        } while (static::query()->where('enrollment_code', $candidate)->exists());
+
+        return $candidate;
     }
 
     /**

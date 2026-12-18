@@ -32,6 +32,9 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int|null $section_id
  * @property string|null $grade_level
  * @property string|null $section
+ * @property bool $is_approved
+ * @property Carbon|null $approved_at
+ * @property int|null $approved_by
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -42,7 +45,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  * @property-read Tenant|null $tenant
  */
-#[Fillable(['tenant_id', 'name', 'email', 'student_id_number', 'employee_id', 'grade_level_id', 'section_id', 'grade_level', 'section', 'password'])]
+#[Fillable(['tenant_id', 'name', 'email', 'student_id_number', 'employee_id', 'grade_level_id', 'section_id', 'grade_level', 'section', 'is_approved', 'approved_at', 'approved_by', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -58,6 +61,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'is_approved' => 'boolean',
+            'approved_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];

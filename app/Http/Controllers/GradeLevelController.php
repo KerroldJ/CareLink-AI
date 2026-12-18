@@ -123,6 +123,7 @@ class GradeLevelController extends Controller
             ],
             'campuses' => $campuses,
             'advisers' => $advisers,
+            'campusSchoolLevel' => $actor->tenant?->school_level->value ?? SchoolLevel::Integrated->value,
             'schoolLevelOptions' => SchoolLevel::options(SchoolLevel::gradeBands()),
             'canSelectCampus' => false,
         ]);

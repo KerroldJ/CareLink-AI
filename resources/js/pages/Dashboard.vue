@@ -10,13 +10,16 @@ import {
     Building2,
     CalendarCheck2,
     CalendarClock,
+    CalendarDays,
     CheckCircle2,
     ClipboardList,
+    Clock,
     FolderKanban,
     GraduationCap,
     HeartHandshake,
     IdCard,
     Layers,
+    MapPin,
     Share2,
     Shield,
     ShieldCheck,
@@ -26,6 +29,10 @@ import {
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
+import AdminDashboardCharts from '@/components/AdminDashboardCharts.vue';
+import type { AdminChartsPayload } from '@/components/AdminDashboardCharts.vue';
+import TenantDashboardCharts from '@/components/TenantDashboardCharts.vue';
+import type { TenantChartsPayload } from '@/components/TenantDashboardCharts.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -150,6 +157,8 @@ type Props = {
     campus: DashboardCampus | null;
     stats: DashboardStats;
     campusesOverview: CampusOverviewItem[];
+    adminCharts?: AdminChartsPayload;
+    tenantCharts?: TenantChartsPayload;
     academicOverview: AcademicOverviewItem[];
     recentUsers: RecentUserItem[];
     highlights?: DashboardHighlights;
@@ -161,6 +170,30 @@ type Props = {
         time_display: string;
     }[];
     learnerHub?: {
+        metrics: {
+            upcoming_appointments: number;
+            completed_appointments: number;
+            check_ins_count: number;
+            last_check_in_human: string | null;
+            active_referrals: number;
+            total_referrals: number;
+            today_classes_count: number;
+        };
+        placement: {
+            adviser_name: string | null;
+            school_level_label: string | null;
+        };
+        todaySchedule: {
+            day_label: string;
+            is_today: boolean;
+            items: {
+                id: number;
+                time_display: string;
+                subject_name: string;
+                teacher_name: string | null;
+                is_core_subject: boolean;
+            }[];
+        };
         upcomingAppointments: {
             id: number;
             date_display: string;
@@ -168,10 +201,31 @@ type Props = {
             location: string;
             excuse_pass_code: string;
             counselor_name: string;
+            mode_label: string;
+            type_label: string;
+            status: string;
+            status_label: string;
+        }[];
+        recentReferrals: {
+            id: number;
+            status: string;
+            status_label: string;
+            urgency_label: string;
+            counselor_name: string | null;
+            created_at_display: string | null;
+        }[];
+        upcomingActivities: {
+            id: number;
+            title: string;
+            type_label: string;
+            date_display: string;
+            time_display: string;
+            blocks_counseling: boolean;
         }[];
         featuredResources: {
             id: number;
             title: string;
+            category_label: string;
             summary: string;
             reading_minutes: number;
         }[];
@@ -214,8 +268,24 @@ const subtitle = computed(() => {
         return 'Monitor your advisory class learners and approved non-confidential guidance excuse notices.';
     }
 
-    return 'View your school campus placement and manage your CareLink-AI account.';
+    return 'Track your guidance sessions, class timetable, counseling requests, and campus profile.';
 });
+
+function referralStatusBadgeClass(status: string): string {
+    switch (status) {
+        case 'pending':
+            return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        case 'accepted':
+        case 'in_progress':
+            return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+        case 'completed':
+            return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+        case 'declined':
+            return 'border-destructive/30 bg-destructive/10 text-destructive';
+        default:
+            return 'border-border bg-muted text-muted-foreground';
+    }
+}
 
 function roleBadgeClass(role: string | null): string {
     switch (role) {
@@ -413,8 +483,8 @@ function roleBadgeClass(role: string | null): string {
                     />
                     <div class="flex flex-col gap-0.5">
                         <span class="text-sm font-semibold text-foreground">
-                            {{ highlights?.open_severe_alerts }} Open
-                            Anonymized Severe-Case
+                            {{ highlights?.open_severe_alerts }} Open Anonymized
+                            Severe-Case
                             {{
                                 (highlights?.open_severe_alerts ?? 0) === 1
                                     ? 'Alert'
@@ -545,6 +615,9 @@ function roleBadgeClass(role: string | null): string {
                 </Card>
             </div>
 
+            <!-- Division Data Graphs (Bar, Pie/Doughnut, Line) -->
+            <AdminDashboardCharts v-if="adminCharts" :charts="adminCharts" />
+
             <!-- Main Content Grid -->
             <div class="grid gap-6 lg:grid-cols-12">
                 <!-- School Campuses Overview -->
@@ -581,7 +654,9 @@ function roleBadgeClass(role: string | null): string {
                                 <Building2 class="size-5" />
                             </div>
                             <div class="space-y-1">
-                                <p class="text-sm font-semibold text-foreground">
+                                <p
+                                    class="text-sm font-semibold text-foreground"
+                                >
                                     No school campuses yet
                                 </p>
                                 <p class="text-xs text-muted-foreground">
@@ -1035,6 +1110,9 @@ function roleBadgeClass(role: string | null): string {
                 </template>
             </div>
 
+            <!-- Campus Data Graphs (Bar, Pie/Doughnut, Line) -->
+            <TenantDashboardCharts v-if="tenantCharts" :charts="tenantCharts" />
+
             <!-- Main Content Grid -->
             <div class="grid gap-6 lg:grid-cols-12">
                 <!-- Academic Structure Overview -->
@@ -1072,7 +1150,9 @@ function roleBadgeClass(role: string | null): string {
                                 <Layers class="size-5" />
                             </div>
                             <div class="space-y-1">
-                                <p class="text-sm font-semibold text-foreground">
+                                <p
+                                    class="text-sm font-semibold text-foreground"
+                                >
                                     No grade levels configured yet
                                 </p>
                                 <p class="text-xs text-muted-foreground">
@@ -1552,17 +1632,144 @@ function roleBadgeClass(role: string | null): string {
             </div>
         </template>
 
-        <!-- STUDENT / LEARNER RESPONSIVE WEB HUB -->
+        <!-- STUDENT / LEARNER ERP WORKSPACE -->
         <template v-else-if="isStudent">
+            <!-- ERP KPI Telemetry Strip -->
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Card class="border-border/80 shadow-xs">
+                    <CardHeader
+                        class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    >
+                        <CardTitle
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Upcoming Sessions
+                        </CardTitle>
+                        <div
+                            class="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                        >
+                            <CalendarCheck2 class="size-4" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold tracking-tight">
+                            {{ learnerHub?.metrics.upcoming_appointments ?? 0 }}
+                        </div>
+                        <p class="truncate text-xs text-muted-foreground">
+                            {{
+                                learnerHub?.upcomingAppointments[0]
+                                    ? `Next: ${learnerHub.upcomingAppointments[0].date_display}`
+                                    : `${learnerHub?.metrics.completed_appointments ?? 0} completed sessions`
+                            }}
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card class="border-border/80 shadow-xs">
+                    <CardHeader
+                        class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    >
+                        <CardTitle
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Well-Being Check-Ins
+                        </CardTitle>
+                        <div
+                            class="flex size-8 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                        >
+                            <HeartHandshake class="size-4" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold tracking-tight">
+                            {{ learnerHub?.metrics.check_ins_count ?? 0 }}
+                        </div>
+                        <p class="truncate text-xs text-muted-foreground">
+                            {{
+                                learnerHub?.metrics.last_check_in_human
+                                    ? `Last submitted ${learnerHub.metrics.last_check_in_human}`
+                                    : 'Confidential & available anytime'
+                            }}
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card class="border-border/80 shadow-xs">
+                    <CardHeader
+                        class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    >
+                        <CardTitle
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Active Requests
+                        </CardTitle>
+                        <div
+                            class="flex size-8 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400"
+                        >
+                            <Share2 class="size-4" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold tracking-tight">
+                            {{ learnerHub?.metrics.active_referrals ?? 0 }}
+                        </div>
+                        <p class="truncate text-xs text-muted-foreground">
+                            {{ learnerHub?.metrics.total_referrals ?? 0 }} total
+                            counseling requests
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card class="border-border/80 shadow-xs">
+                    <CardHeader
+                        class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    >
+                        <CardTitle
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            {{
+                                learnerHub?.todaySchedule.is_today
+                                    ? "Today's Classes"
+                                    : `${learnerHub?.todaySchedule.day_label ?? 'Monday'} Classes`
+                            }}
+                        </CardTitle>
+                        <div
+                            class="flex size-8 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400"
+                        >
+                            <CalendarClock class="size-4" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="text-2xl font-bold tracking-tight">
+                            {{ learnerHub?.metrics.today_classes_count ?? 0 }}
+                        </div>
+                        <p class="truncate text-xs text-muted-foreground">
+                            {{
+                                authUser?.grade_level && authUser?.section
+                                    ? `${authUser.grade_level} · ${authUser.section}`
+                                    : 'Section assignment pending'
+                            }}
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            <!-- Main 12-Column ERP Grid -->
             <div class="grid gap-6 lg:grid-cols-12">
-                <!-- Left Column: Upcoming Appointments & Quick Support Actions -->
-                <div class="flex flex-col gap-6 lg:col-span-7">
+                <!-- Primary Workspace (8 cols) -->
+                <div class="flex flex-col gap-6 lg:col-span-8">
+                    <!-- Upcoming Guidance Appointments & Digital Excuse Passes -->
                     <Card class="border-border/80 shadow-xs">
                         <CardHeader
                             class="flex flex-row items-center justify-between gap-4 border-b border-border/70 pb-4"
                         >
                             <div>
-                                <CardTitle class="text-base">
+                                <CardTitle
+                                    class="flex items-center gap-2 text-base"
+                                >
+                                    <CalendarCheck2
+                                        class="size-4 text-primary"
+                                    />
                                     Upcoming Guidance Appointments
                                 </CardTitle>
                                 <CardDescription>
@@ -1581,47 +1788,317 @@ function roleBadgeClass(role: string | null): string {
                             </Button>
                         </CardHeader>
                         <CardContent class="p-4 sm:p-5">
-                            <p
+                            <div
                                 v-if="
                                     !learnerHub ||
                                     learnerHub.upcomingAppointments.length === 0
                                 "
-                                class="py-6 text-center text-xs text-muted-foreground"
+                                class="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-border/80 bg-muted/15 px-6 py-8 text-center"
                             >
-                                No upcoming guidance appointments scheduled. You
-                                can take a confidential check-in or request a
-                                conversation anytime.
-                            </p>
-                            <div v-else class="flex flex-col gap-3">
+                                <div
+                                    class="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                                >
+                                    <CalendarCheck2 class="size-5" />
+                                </div>
+                                <div class="space-y-0.5">
+                                    <p
+                                        class="text-sm font-semibold text-foreground"
+                                    >
+                                        No upcoming guidance sessions
+                                    </p>
+                                    <p
+                                        class="max-w-md text-xs text-muted-foreground"
+                                    >
+                                        You can submit a confidential well-being
+                                        check-in or request a counseling session
+                                        whenever you need support.
+                                    </p>
+                                </div>
+                                <div
+                                    class="mt-1 flex flex-wrap items-center justify-center gap-2"
+                                >
+                                    <Button size="sm" as-child>
+                                        <Link :href="screeningsCheckIn()">
+                                            Well-Being Check-In
+                                        </Link>
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
+                                        <Link :href="referralsIndex()">
+                                            Request Counseling
+                                        </Link>
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <div
+                                v-else
+                                class="divide-y divide-border/70 rounded-xl border border-border/80 bg-card"
+                            >
                                 <div
                                     v-for="appt in learnerHub.upcomingAppointments"
                                     :key="appt.id"
-                                    class="flex flex-col gap-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                                    class="flex flex-col gap-3 p-3.5 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between"
                                 >
-                                    <div class="flex flex-col gap-0.5">
-                                        <span
-                                            class="text-sm font-semibold text-foreground"
+                                    <div class="flex min-w-0 flex-col gap-1">
+                                        <div
+                                            class="flex flex-wrap items-center gap-2"
                                         >
-                                            {{ appt.date_display }} &bull;
-                                            {{ appt.time_display }}
-                                        </span>
-                                        <span class="text-muted-foreground">
-                                            {{ appt.location }} &bull;
-                                            {{ appt.counselor_name }}
-                                        </span>
+                                            <span
+                                                class="text-sm font-semibold text-foreground"
+                                            >
+                                                {{ appt.date_display }} &bull;
+                                                {{ appt.time_display }}
+                                            </span>
+                                            <Badge
+                                                variant="secondary"
+                                                class="text-[10px]"
+                                            >
+                                                {{ appt.type_label }}
+                                            </Badge>
+                                        </div>
+                                        <div
+                                            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                                        >
+                                            <span
+                                                class="inline-flex items-center gap-1"
+                                            >
+                                                <MapPin class="size-3" />
+                                                {{ appt.location }}
+                                            </span>
+                                            <span
+                                                class="inline-flex items-center gap-1"
+                                            >
+                                                <UserCheck class="size-3" />
+                                                {{ appt.counselor_name }}
+                                            </span>
+                                        </div>
                                     </div>
-                                    <Badge
-                                        variant="outline"
-                                        class="w-fit gap-1 font-mono text-[11px]"
+                                    <div
+                                        class="flex shrink-0 flex-wrap items-center gap-2"
                                     >
-                                        <Ticket class="size-3 text-primary" />
-                                        {{ appt.excuse_pass_code }}
-                                    </Badge>
+                                        <Badge
+                                            variant="outline"
+                                            class="border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300"
+                                        >
+                                            {{ appt.status_label }}
+                                        </Badge>
+                                        <Badge
+                                            variant="outline"
+                                            class="gap-1 border-primary/25 bg-primary/5 font-mono text-[11px] text-primary"
+                                        >
+                                            <Ticket class="size-3" />
+                                            {{ appt.excuse_pass_code }}
+                                        </Badge>
+                                    </div>
                                 </div>
                             </div>
                         </CardContent>
                     </Card>
 
+                    <!-- Academic Timetable & Counseling Requests Split Row -->
+                    <div class="grid gap-6 md:grid-cols-2">
+                        <!-- Section Class Timetable -->
+                        <Card class="border-border/80 shadow-xs">
+                            <CardHeader
+                                class="flex flex-row items-center justify-between gap-2 border-b border-border/70 pb-4"
+                            >
+                                <div>
+                                    <CardTitle
+                                        class="flex items-center gap-2 text-base"
+                                    >
+                                        <CalendarClock
+                                            class="size-4 text-sky-600 dark:text-sky-400"
+                                        />
+                                        Class Timetable
+                                    </CardTitle>
+                                    <CardDescription>
+                                        {{
+                                            learnerHub?.todaySchedule.is_today
+                                                ? "Today's scheduled periods"
+                                                : `Next school day (${learnerHub?.todaySchedule.day_label ?? 'Monday'})`
+                                        }}
+                                    </CardDescription>
+                                </div>
+                                <Badge
+                                    variant="secondary"
+                                    class="shrink-0 text-[11px]"
+                                >
+                                    {{
+                                        learnerHub?.todaySchedule.day_label ??
+                                        'Monday'
+                                    }}
+                                </Badge>
+                            </CardHeader>
+                            <CardContent class="p-4">
+                                <p
+                                    v-if="
+                                        !learnerHub ||
+                                        learnerHub.todaySchedule.items
+                                            .length === 0
+                                    "
+                                    class="py-6 text-center text-xs text-muted-foreground"
+                                >
+                                    No timetable blocks published for your
+                                    section on
+                                    {{
+                                        learnerHub?.todaySchedule.day_label ??
+                                        'this day'
+                                    }}.
+                                </p>
+                                <div v-else class="flex flex-col gap-2.5">
+                                    <div
+                                        v-for="block in learnerHub.todaySchedule
+                                            .items"
+                                        :key="block.id"
+                                        class="flex items-start justify-between gap-3 rounded-xl border border-border/80 bg-muted/15 p-3"
+                                    >
+                                        <div
+                                            class="flex min-w-0 flex-col gap-0.5"
+                                        >
+                                            <span
+                                                class="truncate text-sm font-semibold text-foreground"
+                                            >
+                                                {{ block.subject_name }}
+                                            </span>
+                                            <span
+                                                class="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                                            >
+                                                <Clock class="size-3" />
+                                                {{ block.time_display }}
+                                            </span>
+                                            <span
+                                                v-if="block.teacher_name"
+                                                class="truncate text-[11px] text-muted-foreground"
+                                            >
+                                                {{ block.teacher_name }}
+                                            </span>
+                                        </div>
+                                        <Badge
+                                            variant="outline"
+                                            class="shrink-0 text-[10px]"
+                                            :class="
+                                                block.is_core_subject
+                                                    ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                                    : 'border-border bg-background text-muted-foreground'
+                                            "
+                                        >
+                                            {{
+                                                block.is_core_subject
+                                                    ? 'Core'
+                                                    : 'Subject'
+                                            }}
+                                        </Badge>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <!-- Counseling Requests Status Tracker -->
+                        <Card class="border-border/80 shadow-xs">
+                            <CardHeader
+                                class="flex flex-row items-center justify-between gap-2 border-b border-border/70 pb-4"
+                            >
+                                <div>
+                                    <CardTitle
+                                        class="flex items-center gap-2 text-base"
+                                    >
+                                        <Share2
+                                            class="size-4 text-amber-600 dark:text-amber-400"
+                                        />
+                                        Counseling Requests
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Status of your self-initiated requests.
+                                    </CardDescription>
+                                </div>
+                                <Button variant="ghost" size="sm" as-child>
+                                    <Link
+                                        :href="referralsIndex()"
+                                        class="gap-1 text-xs text-primary"
+                                    >
+                                        Manage
+                                        <ArrowRight class="size-3.5" />
+                                    </Link>
+                                </Button>
+                            </CardHeader>
+                            <CardContent class="p-4">
+                                <div
+                                    v-if="
+                                        !learnerHub ||
+                                        learnerHub.recentReferrals.length === 0
+                                    "
+                                    class="flex flex-col items-center justify-center gap-2 py-6 text-center"
+                                >
+                                    <p class="text-xs text-muted-foreground">
+                                        You haven't submitted any counseling
+                                        requests yet.
+                                    </p>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
+                                        <Link :href="referralsIndex()">
+                                            Request a Session
+                                        </Link>
+                                    </Button>
+                                </div>
+                                <div v-else class="flex flex-col gap-2.5">
+                                    <Link
+                                        v-for="req in learnerHub.recentReferrals"
+                                        :key="req.id"
+                                        :href="referralsIndex()"
+                                        class="group flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/20"
+                                    >
+                                        <div
+                                            class="flex min-w-0 flex-col gap-0.5"
+                                        >
+                                            <span
+                                                class="text-xs font-semibold text-foreground group-hover:text-primary"
+                                            >
+                                                Request #{{ req.id }}
+                                                <span
+                                                    v-if="
+                                                        req.created_at_display
+                                                    "
+                                                    class="font-normal text-muted-foreground"
+                                                >
+                                                    &bull;
+                                                    {{ req.created_at_display }}
+                                                </span>
+                                            </span>
+                                            <span
+                                                class="truncate text-[11px] text-muted-foreground"
+                                            >
+                                                {{
+                                                    req.counselor_name
+                                                        ? `Assigned: ${req.counselor_name}`
+                                                        : `Priority: ${req.urgency_label}`
+                                                }}
+                                            </span>
+                                        </div>
+                                        <Badge
+                                            variant="outline"
+                                            class="shrink-0 text-[10px]"
+                                            :class="
+                                                referralStatusBadgeClass(
+                                                    req.status,
+                                                )
+                                            "
+                                        >
+                                            {{ req.status_label }}
+                                        </Badge>
+                                    </Link>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+
+                    <!-- Recommended Self-Help Guides -->
                     <Card class="border-border/80 shadow-xs">
                         <CardHeader
                             class="flex flex-row items-center justify-between gap-4 border-b border-border/70 pb-4"
@@ -1659,16 +2136,32 @@ function roleBadgeClass(role: string | null): string {
                                 Explore coping tools and support hotlines in the
                                 Self-Help Library.
                             </p>
-                            <div v-else class="flex flex-col gap-3">
+                            <div v-else class="grid gap-3 sm:grid-cols-2">
                                 <Link
                                     v-for="guide in learnerHub.featuredResources"
                                     :key="guide.id"
                                     :href="resourcesIndex()"
-                                    class="group flex items-start justify-between gap-3 rounded-xl border border-border/80 p-3.5 transition-colors hover:border-primary/40 hover:bg-muted/25"
+                                    class="group flex flex-col justify-between gap-2.5 rounded-xl border border-border/80 bg-card p-3.5 transition-colors hover:border-primary/40 hover:bg-muted/25"
                                 >
-                                    <div class="flex flex-col gap-0.5">
+                                    <div class="flex flex-col gap-1">
+                                        <div
+                                            class="flex items-center justify-between gap-2"
+                                        >
+                                            <Badge
+                                                variant="outline"
+                                                class="text-[10px]"
+                                            >
+                                                {{ guide.category_label }}
+                                            </Badge>
+                                            <Badge
+                                                variant="secondary"
+                                                class="shrink-0 text-[10px]"
+                                            >
+                                                {{ guide.reading_minutes }} min
+                                            </Badge>
+                                        </div>
                                         <span
-                                            class="text-sm font-semibold text-foreground group-hover:text-primary"
+                                            class="mt-1 text-sm font-semibold text-foreground group-hover:text-primary"
                                         >
                                             {{ guide.title }}
                                         </span>
@@ -1678,79 +2171,227 @@ function roleBadgeClass(role: string | null): string {
                                             {{ guide.summary }}
                                         </span>
                                     </div>
-                                    <Badge
-                                        variant="secondary"
-                                        class="shrink-0 text-[10px]"
-                                    >
-                                        {{ guide.reading_minutes }} min
-                                    </Badge>
                                 </Link>
                             </div>
                         </CardContent>
                     </Card>
                 </div>
 
-                <!-- Right Column: Placement & Account -->
-                <div class="flex flex-col gap-6 lg:col-span-5">
+                <!-- Right Context Rail (4 cols) -->
+                <div class="flex flex-col gap-6 lg:col-span-4">
+                    <!-- Learner Academic Dossier -->
                     <Card class="border-border/80 shadow-xs">
                         <CardHeader class="border-b border-border/70 pb-4">
-                            <CardTitle class="text-base">
-                                Student Placement
-                            </CardTitle>
-                            <CardDescription>
-                                Your current school campus and class assignment.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent class="flex flex-col gap-3 p-5 text-sm">
-                            <div class="flex items-center justify-between">
-                                <span class="text-muted-foreground"
-                                    >Campus</span
+                            <div
+                                class="flex items-center justify-between gap-2"
+                            >
+                                <CardTitle class="text-base">
+                                    Learner Profile
+                                </CardTitle>
+                                <Badge
+                                    variant="outline"
+                                    class="text-[11px]"
+                                    :class="
+                                        authUser?.grade_level &&
+                                        authUser?.section
+                                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                            : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                    "
                                 >
-                                <span class="font-medium text-foreground">
-                                    {{
-                                        campus
-                                            ? `${campus.name} (${campus.code})`
-                                            : 'Not assigned'
-                                    }}
-                                </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-muted-foreground">
-                                    Student ID
-                                </span>
-                                <span class="font-medium text-foreground">
-                                    {{
-                                        authUser?.student_id_number || 'Not set'
-                                    }}
-                                </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-muted-foreground">
-                                    Grade &amp; Section
-                                </span>
-                                <span class="font-medium text-foreground">
                                     {{
                                         authUser?.grade_level &&
                                         authUser?.section
-                                            ? `${authUser.grade_level} · ${authUser.section}`
-                                            : 'Pending assignment'
+                                            ? 'Enrolled'
+                                            : 'Pending Placement'
                                     }}
-                                </span>
+                                </Badge>
+                            </div>
+                            <CardDescription>
+                                Official campus enrollment &amp; advisory
+                                record.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent class="p-4 sm:p-5">
+                            <div
+                                class="mb-4 flex items-center gap-3 rounded-xl border border-border/70 bg-muted/20 p-3"
+                            >
+                                <Avatar class="size-10 shrink-0">
+                                    <AvatarFallback
+                                        class="bg-primary/10 text-sm font-semibold text-primary"
+                                    >
+                                        {{
+                                            getInitials(
+                                                authUser?.name ?? 'Learner',
+                                            )
+                                        }}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div class="flex min-w-0 flex-col">
+                                    <span
+                                        class="truncate text-sm font-semibold text-foreground"
+                                    >
+                                        {{ authUser?.name }}
+                                    </span>
+                                    <span
+                                        class="truncate font-mono text-xs text-muted-foreground"
+                                    >
+                                        ID:
+                                        {{
+                                            authUser?.student_id_number ||
+                                            'Not set'
+                                        }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <dl class="divide-y divide-border/70 text-xs">
+                                <div
+                                    class="flex items-center justify-between gap-2 py-2.5"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        Campus
+                                    </dt>
+                                    <dd
+                                        class="truncate text-right font-medium text-foreground"
+                                    >
+                                        {{
+                                            campus
+                                                ? `${campus.name} (${campus.code})`
+                                                : 'Not assigned'
+                                        }}
+                                    </dd>
+                                </div>
+                                <div
+                                    class="flex items-center justify-between gap-2 py-2.5"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        Grade &amp; Section
+                                    </dt>
+                                    <dd
+                                        class="text-right font-medium text-foreground"
+                                    >
+                                        {{
+                                            authUser?.grade_level &&
+                                            authUser?.section
+                                                ? `${authUser.grade_level} · ${authUser.section}`
+                                                : 'Pending assignment'
+                                        }}
+                                    </dd>
+                                </div>
+                                <div
+                                    v-if="
+                                        learnerHub?.placement.school_level_label
+                                    "
+                                    class="flex items-center justify-between gap-2 py-2.5"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        School Level
+                                    </dt>
+                                    <dd
+                                        class="text-right font-medium text-foreground"
+                                    >
+                                        {{
+                                            learnerHub.placement
+                                                .school_level_label
+                                        }}
+                                    </dd>
+                                </div>
+                                <div
+                                    class="flex items-center justify-between gap-2 py-2.5"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        Class Adviser
+                                    </dt>
+                                    <dd
+                                        class="truncate text-right font-medium text-foreground"
+                                    >
+                                        {{
+                                            learnerHub?.placement
+                                                .adviser_name || 'Unassigned'
+                                        }}
+                                    </dd>
+                                </div>
+                                <div
+                                    class="flex items-center justify-between gap-2 pt-2.5"
+                                >
+                                    <dt class="text-muted-foreground">Email</dt>
+                                    <dd
+                                        class="truncate text-right font-medium text-foreground"
+                                    >
+                                        {{ authUser?.email }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Upcoming Campus Calendar / Activities -->
+                    <Card class="border-border/80 shadow-xs">
+                        <CardHeader class="border-b border-border/70 pb-4">
+                            <CardTitle
+                                class="flex items-center gap-2 text-base"
+                            >
+                                <CalendarDays class="size-4 text-primary" />
+                                Campus Calendar
+                            </CardTitle>
+                            <CardDescription>
+                                Upcoming exams, assemblies, and school events.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent class="p-4">
+                            <p
+                                v-if="
+                                    !learnerHub ||
+                                    learnerHub.upcomingActivities.length === 0
+                                "
+                                class="py-5 text-center text-xs text-muted-foreground"
+                            >
+                                No upcoming campus activities posted.
+                            </p>
+                            <div v-else class="flex flex-col gap-2.5">
+                                <div
+                                    v-for="activity in learnerHub.upcomingActivities"
+                                    :key="activity.id"
+                                    class="flex flex-col gap-1 rounded-xl border border-border/80 bg-muted/15 p-3"
+                                >
+                                    <div
+                                        class="flex items-start justify-between gap-2"
+                                    >
+                                        <span
+                                            class="text-xs font-semibold text-foreground"
+                                        >
+                                            {{ activity.title }}
+                                        </span>
+                                        <Badge
+                                            variant="secondary"
+                                            class="shrink-0 text-[10px]"
+                                        >
+                                            {{ activity.type_label }}
+                                        </Badge>
+                                    </div>
+                                    <span
+                                        class="text-[11px] text-muted-foreground"
+                                    >
+                                        {{ activity.date_display }} &bull;
+                                        {{ activity.time_display }}
+                                    </span>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
 
+                    <!-- Quick Services & Account Security -->
                     <Card class="border-border/80 shadow-xs">
                         <CardHeader class="border-b border-border/70 pb-4">
                             <CardTitle class="text-base">
                                 Account &amp; Security
                             </CardTitle>
                             <CardDescription>
-                                Keep your profile and login credentials up to
+                                Keep your learner profile and credentials up to
                                 date.
                             </CardDescription>
                         </CardHeader>
-                        <CardContent class="flex flex-col gap-2.5 p-5">
+                        <CardContent class="flex flex-col gap-2 p-4">
                             <Link
                                 :href="editProfile()"
                                 class="group flex items-center justify-between rounded-xl border border-border/80 p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"

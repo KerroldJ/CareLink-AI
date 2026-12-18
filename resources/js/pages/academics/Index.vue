@@ -22,12 +22,7 @@ import InputError from '@/components/InputError.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -90,6 +85,7 @@ type Props = {
     };
     campuses: TenantSummary[];
     advisers: TenantPrincipalSummary[];
+    campusSchoolLevel?: string;
     schoolLevelOptions: SchoolLevelOption[];
     canSelectCampus: boolean;
 };
@@ -98,6 +94,9 @@ const props = defineProps<Props>();
 const page = usePage();
 
 const currentTenant = computed(() => page.props.tenancy?.currentTenant ?? null);
+const isMultiLevelCampus = computed(
+    () => !props.campusSchoolLevel || props.campusSchoolLevel === 'integrated',
+);
 
 const search = ref(props.filters.search);
 const tenantFilter = ref(props.filters.tenant_id || 'all');
@@ -233,7 +232,9 @@ function openCreateGradeDialog(): void {
     gradeForm.defaults({
         tenant_id: defaultCampusId(),
         name: '',
-        school_level: 'junior_high',
+        school_level: isMultiLevelCampus.value
+            ? 'junior_high'
+            : (props.campusSchoolLevel ?? 'junior_high'),
         sort_order: props.gradeLevels.length + 1,
     });
     gradeForm.reset();
@@ -611,6 +612,7 @@ function confirmDeleteSection(): void {
 
                 <!-- School Level Filter Pills -->
                 <div
+                    v-if="isMultiLevelCampus"
                     class="flex flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-background p-1"
                 >
                     <button
@@ -784,10 +786,7 @@ function confirmDeleteSection(): void {
                 </div>
 
                 <!-- Right Detail Pane: Selected Grade Sections Table -->
-                <div
-                    v-if="selectedGrade"
-                    class="flex flex-col lg:col-span-8"
-                >
+                <div v-if="selectedGrade" class="flex flex-col lg:col-span-8">
                     <!-- Detail Header -->
                     <div
                         class="flex flex-col gap-3 border-b border-border/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -914,7 +913,6 @@ function confirmDeleteSection(): void {
                                 >
                                     <th class="px-5 py-3">Section</th>
                                     <th class="px-4 py-3">Class Adviser</th>
-                                    <th class="px-4 py-3">Learners</th>
                                     <th class="px-5 py-3 text-right">
                                         Actions
                                     </th>
@@ -987,16 +985,6 @@ function confirmDeleteSection(): void {
                                             <UserPlus class="size-3" />
                                             Assign adviser
                                         </button>
-                                    </td>
-
-                                    <td class="px-4 py-3.5">
-                                        <Badge
-                                            variant="secondary"
-                                            class="gap-1 font-medium tabular-nums"
-                                        >
-                                            <GraduationCap class="size-3" />
-                                            {{ section.students_count }}
-                                        </Badge>
                                     </td>
 
                                     <td class="px-5 py-3.5 text-right">
@@ -1117,7 +1105,7 @@ function confirmDeleteSection(): void {
                         <InputError :message="gradeForm.errors.name" />
                     </div>
 
-                    <div class="flex flex-col gap-2">
+                    <div v-if="isMultiLevelCampus" class="flex flex-col gap-2">
                         <Label for="grade-school-level">
                             School level band
                             <span class="font-normal text-destructive"

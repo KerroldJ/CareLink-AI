@@ -26,11 +26,15 @@ class StoreGradeLevelRequest extends FormRequest
     {
         $actor = $this->user();
         $rawSortOrder = $this->input('sort_order');
+        $campusLevel = $actor?->tenant?->school_level;
+        $resolvedSchoolLevel = $campusLevel !== null && $campusLevel !== SchoolLevel::Integrated
+            ? $campusLevel->value
+            : (trim((string) $this->input('school_level', '')) ?: SchoolLevel::JuniorHigh->value);
 
         $this->merge([
             'tenant_id' => $actor?->tenant_id,
             'name' => trim((string) $this->input('name', '')),
-            'school_level' => trim((string) $this->input('school_level', '')) ?: SchoolLevel::JuniorHigh->value,
+            'school_level' => $resolvedSchoolLevel,
             'sort_order' => is_numeric($rawSortOrder) ? (int) $rawSortOrder : 0,
         ]);
     }

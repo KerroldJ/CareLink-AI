@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ActiveTenantController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\ClassScheduleController;
 use App\Http\Controllers\CounselorAvailabilityController;
 use App\Http\Controllers\DashboardController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\GradeLevelController;
 use App\Http\Controllers\GuidanceAppointmentController;
 use App\Http\Controllers\GuidanceCaseController;
 use App\Http\Controllers\GuidanceReferralController;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\LearnerRecordController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportExportController;
@@ -18,6 +20,7 @@ use App\Http\Controllers\ScreeningController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\SelfHelpResourceController;
 use App\Http\Controllers\SevereCaseAlertController;
+use App\Http\Controllers\StudentRegistrationController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\TriageQueueController;
 use App\Http\Controllers\UserController;
@@ -33,7 +36,22 @@ Route::get('/', function (): RedirectResponse {
     return to_route('login');
 })->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::get('register/campus-lookup', [StudentRegistrationController::class, 'lookupCampus'])
+    ->middleware(['guest', 'throttle:30,1'])
+    ->name('register.campus-lookup');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('pending-approval', [StudentRegistrationController::class, 'pendingApproval'])
+        ->name('pending-approval');
+
+    Route::delete('impersonation', [ImpersonationController::class, 'destroy'])
+        ->name('impersonation.destroy');
+});
+
+Route::middleware(['auth', 'approved', 'verified'])->group(function () {
+    Route::post('impersonation/{user}', [ImpersonationController::class, 'store'])
+        ->name('impersonation.store');
+
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::put('active-tenant', [ActiveTenantController::class, 'update'])
@@ -147,8 +165,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('resources/{resource}', [SelfHelpResourceController::class, 'destroy'])
         ->name('resources.destroy');
 
+    Route::get('audit-logs', [AuditLogController::class, 'index'])
+        ->name('audit-logs.index');
+
     Route::resource('users', UserController::class)
         ->only(['index', 'store', 'update', 'destroy']);
+    Route::put('users/{user}/reset-password', [UserController::class, 'resetPassword'])
+        ->name('users.reset-password');
+    Route::post('users/{user}/approve', [UserController::class, 'approve'])
+        ->name('users.approve');
+    Route::post('tenants/{tenant}/enrollment-code/regenerate', [UserController::class, 'regenerateEnrollmentCode'])
+        ->name('tenants.enrollment-code.regenerate');
+    Route::patch('tenants/{tenant}/student-registration', [UserController::class, 'toggleStudentRegistration'])
+        ->name('tenants.student-registration.toggle');
 });
 
 require __DIR__.'/settings.php';

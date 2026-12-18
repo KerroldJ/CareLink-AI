@@ -66,6 +66,9 @@ class RoleAndPermissionSeeder extends Seeder
             'reports.export',
             'resources.view',
             'resources.manage',
+
+            // Audit & Compliance
+            'audit_logs.view',
         ];
 
         foreach ($permissions as $permissionName) {
@@ -92,6 +95,7 @@ class RoleAndPermissionSeeder extends Seeder
                 'reports.export',
                 'resources.view',
                 'resources.manage',
+                'audit_logs.view',
             ],
             UserRole::Principal->value => [
                 'users.view',
@@ -112,6 +116,7 @@ class RoleAndPermissionSeeder extends Seeder
                 'analytics.campus',
                 'reports.export',
                 'resources.view',
+                'audit_logs.view',
             ],
             UserRole::Registrar->value => [
                 'users.view',
@@ -126,6 +131,7 @@ class RoleAndPermissionSeeder extends Seeder
                 'records.view',
                 'records.manage',
                 'resources.view',
+                'audit_logs.view',
             ],
             UserRole::Counselor->value => [
                 'academics.view',
@@ -151,6 +157,7 @@ class RoleAndPermissionSeeder extends Seeder
                 'reports.export',
                 'resources.view',
                 'resources.manage',
+                'audit_logs.view',
             ],
             UserRole::Adviser->value => [
                 'records.view',

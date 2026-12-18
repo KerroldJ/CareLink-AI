@@ -105,4 +105,20 @@ class UserPolicy
 
         return false;
     }
+
+    /**
+     * Determine whether the actor can impersonate the target user.
+     */
+    public function impersonate(User $actor, User $target): bool
+    {
+        if (! $actor->isAdmin()) {
+            return false;
+        }
+
+        if ($actor->is($target) || $target->isAdmin()) {
+            return false;
+        }
+
+        return true;
+    }
 }

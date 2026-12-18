@@ -97,10 +97,12 @@ export type ManagedUser = {
     section: string | null;
     role: string | null;
     role_label: string;
+    is_approved?: boolean;
     email_verified_at: string | null;
     created_at: string | null;
     can_update: boolean;
     can_delete: boolean;
+    can_impersonate: boolean;
 };
 
 export type TenancyContext = {
@@ -150,6 +152,49 @@ export type User = {
 
 export type Auth = {
     user: User;
+};
+
+export type ImpersonationState = {
+    isImpersonating: boolean;
+    impersonator: {
+        id: number;
+        name: string;
+        email: string;
+    } | null;
+};
+
+export type AuditLogRecord = {
+    id: number;
+    action: string;
+    action_label: string;
+    description: string | null;
+    auditable_type: string | null;
+    auditable_id: string | null;
+    old_values: Record<string, unknown> | null;
+    new_values: Record<string, unknown> | null;
+    metadata: Record<string, unknown> | null;
+    ip_address: string | null;
+    method: string | null;
+    url: string | null;
+    created_at: string | null;
+    created_at_human: string | null;
+    user: {
+        id: number;
+        name: string;
+        email: string;
+        role: string | null;
+        role_label: string;
+    } | null;
+    impersonator: {
+        id: number;
+        name: string;
+        email: string;
+    } | null;
+    tenant: {
+        id: number;
+        name: string;
+        code: string;
+    } | null;
 };
 
 export type Passkey = {

@@ -15,11 +15,9 @@ const useFloatingDockLayout = computed<boolean>(() => {
     const roles = page.props.auth?.user?.roles ?? [];
 
     return (
-        (roles.includes('student') ||
-            roles.includes('adviser') ||
-            roles.includes('registrar')) &&
+        (roles.includes('student') || roles.includes('adviser')) &&
         !roles.some((role) =>
-            ['admin', 'principal', 'counselor'].includes(role),
+            ['admin', 'principal', 'registrar', 'counselor'].includes(role),
         )
     );
 });

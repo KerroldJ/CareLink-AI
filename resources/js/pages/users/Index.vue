@@ -3,21 +3,34 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     BookUser,
     Building2,
+    Check,
+    CheckCircle2,
     ClipboardList,
+    Clock,
+    Copy,
     Globe,
     GraduationCap,
     HeartHandshake,
+    KeyRound,
+    Link2,
     Pencil,
     Plus,
+    RefreshCw,
     Search,
     Shield,
     ShieldCheck,
     Trash2,
+    UserCheck,
     Users,
     X,
 } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
+import {
+    approve as approveUser,
+    regenerateEnrollmentCode,
+    toggleStudentRegistration,
+} from '@/actions/App/Http/Controllers/UserController';
 import CampusSelect from '@/components/CampusSelect.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
@@ -59,9 +72,11 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { getInitials } from '@/composables/useInitials';
 import { index as gradeLevelsIndex } from '@/routes/grade-levels';
+import { store as impersonateUser } from '@/routes/impersonation';
 import {
     destroy as destroyUser,
     index as usersIndex,
+    resetPassword as resetUserPassword,
     store as storeUser,
     update as updateUser,
 } from '@/routes/users';
@@ -98,7 +113,15 @@ type Props = {
         counselors: number;
         advisers?: number;
         students: number;
+        pending_approvals?: number;
     };
+    activeCampusEnrollment?: {
+        id: number;
+        name: string;
+        code: string;
+        enrollment_code: string | null;
+        allow_student_registration: boolean;
+    } | null;
     assignableRoles: RoleOption[];
     filterRoles: RoleOption[];
     campuses: TenantSummary[];
@@ -212,7 +235,7 @@ const editingUser = ref<ManagedUser | null>(null);
 const userForm = useForm({
     name: '',
     email: '',
-    role: 'student',
+    role: '',
     tenant_id: '',
     student_id_number: '',
     employee_id: '',
@@ -302,28 +325,17 @@ function defaultTenantIdForForm(): string {
         return props.campuses[0] ? String(props.campuses[0].id) : '';
     }
 
-    if (tenantFilter.value !== 'all') {
-        return tenantFilter.value;
-    }
-
-    if (currentTenant.value) {
-        return String(currentTenant.value.id);
-    }
-
-    return props.campuses[0] ? String(props.campuses[0].id) : '';
+    return '';
 }
 
 function openCreateDialog(): void {
     editingUser.value = null;
     userForm.clearErrors();
-    const defaultRole = props.assignableRoles.some((r) => r.value === 'student')
-        ? 'student'
-        : (props.assignableRoles[0]?.value ?? 'student');
 
     userForm.defaults({
         name: '',
         email: '',
-        role: defaultRole,
+        role: '',
         tenant_id: defaultTenantIdForForm(),
         student_id_number: '',
         employee_id: '',
@@ -375,7 +387,155 @@ function submitUserForm(): void {
     });
 }
 
+// Enrollment Code & Learner Approval Actions
+const approvingUserId = ref<number | null>(null);
+const updatingEnrollment = ref(false);
+const copiedItem = ref<'code' | 'link' | null>(null);
+
+function handleApproveUser(user: ManagedUser): void {
+    if (approvingUserId.value !== null) {
+        return;
+    }
+
+    approvingUserId.value = user.id;
+
+    router.post(
+        approveUser(user.id).url,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                approvingUserId.value = null;
+            },
+        },
+    );
+}
+
+function handleRegenerateEnrollmentCode(): void {
+    if (!props.activeCampusEnrollment || updatingEnrollment.value) {
+        return;
+    }
+
+    updatingEnrollment.value = true;
+
+    router.post(
+        regenerateEnrollmentCode(props.activeCampusEnrollment.id).url,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                updatingEnrollment.value = false;
+            },
+        },
+    );
+}
+
+function handleToggleStudentRegistration(): void {
+    if (!props.activeCampusEnrollment || updatingEnrollment.value) {
+        return;
+    }
+
+    updatingEnrollment.value = true;
+
+    router.patch(
+        toggleStudentRegistration(props.activeCampusEnrollment.id).url,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                updatingEnrollment.value = false;
+            },
+        },
+    );
+}
+
+async function copyEnrollmentText(type: 'code' | 'link'): Promise<void> {
+    const code = props.activeCampusEnrollment?.enrollment_code;
+
+    if (!code) {
+        return;
+    }
+
+    const value =
+        type === 'code'
+            ? code
+            : `${window.location.origin}/register?code=${encodeURIComponent(code)}`;
+
+    try {
+        await navigator.clipboard.writeText(value);
+        copiedItem.value = type;
+        window.setTimeout(() => {
+            if (copiedItem.value === type) {
+                copiedItem.value = null;
+            }
+        }, 2000);
+    } catch {
+        // Clipboard API unavailable
+    }
+}
+
+// Reset Password Dialog state
+const resettingPasswordUser = ref<ManagedUser | null>(null);
+const isResetPasswordDialogOpen = computed({
+    get: () => resettingPasswordUser.value !== null,
+    set: (value: boolean) => {
+        if (!value) {
+            resettingPasswordUser.value = null;
+            resetPasswordForm.clearErrors();
+            resetPasswordForm.reset();
+        }
+    },
+});
+
+const resetPasswordForm = useForm({
+    password: '',
+    password_confirmation: '',
+});
+
+function openResetPasswordDialog(user: ManagedUser): void {
+    resetPasswordForm.clearErrors();
+    resetPasswordForm.reset();
+    resettingPasswordUser.value = user;
+}
+
+function submitResetPassword(): void {
+    if (!resettingPasswordUser.value) {
+        return;
+    }
+
+    resetPasswordForm.put(
+        resetUserPassword(resettingPasswordUser.value.id).url,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                resettingPasswordUser.value = null;
+                resetPasswordForm.reset();
+            },
+        },
+    );
+}
+
 // Delete Dialog state
+const impersonatingUserId = ref<number | null>(null);
+
+function handleImpersonate(user: ManagedUser): void {
+    if (!user.can_impersonate || impersonatingUserId.value !== null) {
+        return;
+    }
+
+    impersonatingUserId.value = user.id;
+
+    router.post(
+        impersonateUser(user.id).url,
+        {},
+        {
+            onFinish: () => {
+                impersonatingUserId.value = null;
+            },
+        },
+    );
+}
+
 const deletingUser = ref<ManagedUser | null>(null);
 const isDeleteDialogOpen = computed({
     get: () => deletingUser.value !== null,
@@ -551,6 +711,130 @@ function confirmDelete(): void {
             </Card>
         </div>
 
+        <!-- Campus Student Self-Registration & Enrollment Code Card -->
+        <Card
+            v-if="activeCampusEnrollment"
+            class="border-border/80 bg-muted/15 shadow-xs"
+        >
+            <CardContent
+                class="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+            >
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-semibold text-foreground">
+                            Student Self-Registration Code
+                        </span>
+                        <Badge
+                            variant="outline"
+                            class="text-[11px]"
+                            :class="
+                                activeCampusEnrollment.allow_student_registration
+                                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                    : 'border-border bg-muted text-muted-foreground'
+                            "
+                        >
+                            {{
+                                activeCampusEnrollment.allow_student_registration
+                                    ? 'Open'
+                                    : 'Paused'
+                            }}
+                        </Badge>
+                        <Badge
+                            v-if="(stats.pending_approvals ?? 0) > 0"
+                            variant="outline"
+                            class="gap-1 border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300"
+                        >
+                            <Clock class="size-3" />
+                            {{ stats.pending_approvals }} Pending Approval
+                        </Badge>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        Share this code with
+                        <strong class="text-foreground">{{
+                            activeCampusEnrollment.name
+                        }}</strong>
+                        learners to lock their registration to this campus. New
+                        registrations require approval below.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <div
+                        class="flex items-center gap-2 rounded-lg border border-primary/25 bg-background px-3 py-1.5"
+                    >
+                        <KeyRound class="size-3.5 text-primary" />
+                        <span
+                            class="font-mono text-sm font-bold tracking-wider text-foreground"
+                        >
+                            {{
+                                activeCampusEnrollment.enrollment_code ||
+                                'Not set'
+                            }}
+                        </span>
+                    </div>
+
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="h-8 gap-1.5 text-xs"
+                        :disabled="!activeCampusEnrollment.enrollment_code"
+                        @click="copyEnrollmentText('code')"
+                    >
+                        <Check
+                            v-if="copiedItem === 'code'"
+                            class="size-3.5 text-emerald-600"
+                        />
+                        <Copy v-else class="size-3.5" />
+                        {{ copiedItem === 'code' ? 'Copied' : 'Copy Code' }}
+                    </Button>
+
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="h-8 gap-1.5 text-xs"
+                        :disabled="!activeCampusEnrollment.enrollment_code"
+                        @click="copyEnrollmentText('link')"
+                    >
+                        <Check
+                            v-if="copiedItem === 'link'"
+                            class="size-3.5 text-emerald-600"
+                        />
+                        <Link2 v-else class="size-3.5" />
+                        {{ copiedItem === 'link' ? 'Copied' : 'Copy Link' }}
+                    </Button>
+
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="h-8 gap-1.5 text-xs"
+                        :disabled="updatingEnrollment"
+                        @click="handleRegenerateEnrollmentCode"
+                    >
+                        <RefreshCw class="size-3.5" />
+                        Regenerate
+                    </Button>
+
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="h-8 text-xs"
+                        :disabled="updatingEnrollment"
+                        @click="handleToggleStudentRegistration"
+                    >
+                        {{
+                            activeCampusEnrollment.allow_student_registration
+                                ? 'Pause'
+                                : 'Enable'
+                        }}
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
+
         <!-- Users Directory Card -->
         <Card class="border-border/80 shadow-xs">
             <CardHeader class="gap-4 border-b border-border/70 pb-5">
@@ -702,6 +986,17 @@ function confirmDelete(): void {
                                                 >
                                                     You
                                                 </Badge>
+                                                <Badge
+                                                    v-if="
+                                                        managedUser.is_approved ===
+                                                        false
+                                                    "
+                                                    variant="outline"
+                                                    class="gap-1 border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300"
+                                                >
+                                                    <Clock class="size-2.5" />
+                                                    Pending Approval
+                                                </Badge>
                                             </div>
                                             <span
                                                 class="text-xs text-muted-foreground"
@@ -808,11 +1103,67 @@ function confirmDelete(): void {
                                 <td class="px-5 py-4 text-right">
                                     <div
                                         v-if="
+                                            managedUser.can_impersonate ||
                                             managedUser.can_update ||
                                             managedUser.can_delete
                                         "
-                                        class="inline-flex items-center justify-end gap-1"
+                                        class="inline-flex items-center justify-end gap-1.5"
                                     >
+                                        <Button
+                                            v-if="managedUser.can_impersonate"
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            class="h-8 gap-1.5 px-2.5 text-xs"
+                                            :disabled="
+                                                impersonatingUserId !== null
+                                            "
+                                            :title="`Impersonate ${managedUser.name}`"
+                                            :aria-label="`Impersonate ${managedUser.name}`"
+                                            data-test="impersonate-user-button"
+                                            @click="
+                                                handleImpersonate(managedUser)
+                                            "
+                                        >
+                                            <UserCheck class="size-3.5" />
+                                            Impersonate
+                                        </Button>
+                                        <Button
+                                            v-if="
+                                                managedUser.can_update &&
+                                                managedUser.is_approved ===
+                                                    false
+                                            "
+                                            type="button"
+                                            size="sm"
+                                            class="h-8 gap-1.5 bg-emerald-600 px-2.5 text-xs text-white hover:bg-emerald-700"
+                                            :disabled="approvingUserId !== null"
+                                            data-test="approve-user-button"
+                                            @click="
+                                                handleApproveUser(managedUser)
+                                            "
+                                        >
+                                            <CheckCircle2 class="size-3.5" />
+                                            Approve
+                                        </Button>
+                                        <Button
+                                            v-if="managedUser.can_update"
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            class="h-8 gap-1.5 px-2.5 text-xs"
+                                            :title="`Reset password for ${managedUser.name}`"
+                                            :aria-label="`Reset password for ${managedUser.name}`"
+                                            data-test="reset-password-button"
+                                            @click="
+                                                openResetPasswordDialog(
+                                                    managedUser,
+                                                )
+                                            "
+                                        >
+                                            <KeyRound class="size-3.5" />
+                                            Reset Password
+                                        </Button>
                                         <Button
                                             v-if="managedUser.can_update"
                                             type="button"
@@ -907,17 +1258,15 @@ function confirmDelete(): void {
                 class="flex h-full w-full flex-col gap-0 p-0 sm:max-w-xl"
                 @open-auto-focus.prevent
             >
-                <SheetHeader
-                    class="border-b border-border/70 px-6 py-5 pr-12"
-                >
+                <SheetHeader class="border-b border-border/70 px-6 py-5 pr-12">
                     <SheetTitle>
                         {{ editingUser ? 'Edit User Account' : 'Add New User' }}
                     </SheetTitle>
                     <SheetDescription>
                         {{
                             editingUser
-                                ? 'Update account role, school campus assignment, or profile details.'
-                                : 'Choose a role and school campus, then fill in the account details below.'
+                                ? 'Update school campus assignment, account role, or profile details.'
+                                : 'Choose a school campus and role, then fill in the account details below.'
                         }}
                     </SheetDescription>
                 </SheetHeader>
@@ -929,424 +1278,457 @@ function confirmDelete(): void {
                     <div
                         class="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5"
                     >
-                    <!-- Section 1: Role & Campus -->
-                    <div class="flex flex-col gap-3.5">
-                        <p
-                            class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                        >
-                            {{
-                                canSelectCampus
-                                    ? '1. Role & School Campus'
-                                    : '1. Account Role'
-                            }}
-                        </p>
-
-                        <div class="flex flex-col gap-2">
-                            <Label>
-                                Account role
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <div class="flex flex-wrap gap-2">
-                                <button
-                                    v-for="roleOption in assignableRoles"
-                                    :key="roleOption.value"
-                                    type="button"
-                                    :aria-pressed="
-                                        userForm.role === roleOption.value
-                                    "
-                                    class="flex min-w-[110px] flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-center text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    :class="
-                                        userForm.role === roleOption.value
-                                            ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary/30'
-                                            : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-muted/40 hover:text-foreground'
-                                    "
-                                    @click="userForm.role = roleOption.value"
-                                >
-                                    <component
-                                        :is="roleIcon(roleOption.value)"
-                                        class="size-4 shrink-0"
-                                    />
-                                    <span class="leading-tight">{{
-                                        roleOption.label
-                                    }}</span>
-                                </button>
-                            </div>
-                            <InputError :message="userForm.errors.role" />
-                        </div>
-
+                        <!-- Section 1: School Campus -->
                         <div
-                            v-if="canSelectCampus && selectedRoleRequiresCampus"
-                            class="flex min-w-0 flex-col gap-2"
+                            v-if="canSelectCampus"
+                            class="flex flex-col gap-3.5"
                         >
-                            <Label for="user-campus">
-                                School campus
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <CampusSelect
-                                id="user-campus"
-                                v-model="userForm.tenant_id"
-                                :campuses="campuses"
-                                placeholder="Select a school campus"
-                                :invalid="Boolean(userForm.errors.tenant_id)"
-                            />
-                            <InputError :message="userForm.errors.tenant_id" />
-                        </div>
-
-                        <div
-                            v-else-if="
-                                canSelectCampus && !selectedRoleRequiresCampus
-                            "
-                            class="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/8 px-3.5 py-2.5 text-xs text-primary"
-                        >
-                            <Globe class="size-4 shrink-0" />
-                            <span>
-                                System Administrators have global access across
-                                all school campuses.
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Section 2: Personal & Academic / Staff Details -->
-                    <div
-                        class="flex flex-col gap-3.5 border-t border-border/70 pt-4"
-                    >
-                        <p
-                            class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                        >
-                            2. Account Details
-                        </p>
-
-                        <div
-                            v-if="isEmployeeRoleSelected"
-                            class="flex flex-col gap-2"
-                        >
-                            <Label for="user-employee-id">
-                                Employee ID
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <Input
-                                id="user-employee-id"
-                                v-model="userForm.employee_id"
-                                required
-                                class="h-10"
-                                placeholder="e.g., EMP-2026-001"
-                                :aria-invalid="
-                                    Boolean(userForm.errors.employee_id)
-                                "
-                            />
-                            <InputError
-                                :message="userForm.errors.employee_id"
-                            />
-                        </div>
-
-                        <div
-                            v-if="isStudentRoleSelected"
-                            class="flex flex-col gap-2"
-                        >
-                            <Label for="user-student-id">
-                                Student ID
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <Input
-                                id="user-student-id"
-                                v-model="userForm.student_id_number"
-                                required
-                                class="h-10"
-                                placeholder="e.g., 2026-00142"
-                                :aria-invalid="
-                                    Boolean(userForm.errors.student_id_number)
-                                "
-                            />
-                            <InputError
-                                :message="userForm.errors.student_id_number"
-                            />
-                        </div>
-
-                        <div class="flex flex-col gap-2">
-                            <Label for="user-name">
-                                Full name
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <Input
-                                id="user-name"
-                                v-model="userForm.name"
-                                required
-                                class="h-10"
-                                placeholder="e.g., Maria Santos"
-                                :aria-invalid="Boolean(userForm.errors.name)"
-                            />
-                            <InputError :message="userForm.errors.name" />
-                        </div>
-
-                        <div class="flex flex-col gap-2">
-                            <Label for="user-email">
-                                School email
-                                <span class="font-normal text-destructive"
-                                    >(required)</span
-                                >
-                            </Label>
-                            <Input
-                                id="user-email"
-                                v-model="userForm.email"
-                                type="email"
-                                required
-                                class="h-10"
-                                placeholder="name@school.edu"
-                                :aria-invalid="Boolean(userForm.errors.email)"
-                            />
-                            <InputError :message="userForm.errors.email" />
-                        </div>
-
-                        <template v-if="isStudentRoleSelected">
-                            <div class="flex min-w-0 flex-col gap-2">
-                                <Label for="user-grade-level">
-                                    Grade
-                                    <span class="font-normal text-destructive"
-                                        >(required)</span
-                                    >
-                                </Label>
-                                <Select
-                                    v-model="userForm.grade_level_id"
-                                    :disabled="
-                                        !userForm.tenant_id ||
-                                        availableGradeLevels.length === 0
-                                    "
-                                >
-                                    <SelectTrigger
-                                        id="user-grade-level"
-                                        class="h-10 w-full"
-                                        :aria-invalid="
-                                            Boolean(
-                                                userForm.errors.grade_level_id,
-                                            )
-                                        "
-                                    >
-                                        <SelectValue
-                                            :placeholder="
-                                                !userForm.tenant_id
-                                                    ? 'Select a school campus first'
-                                                    : availableGradeLevels.length ===
-                                                        0
-                                                      ? 'No grade levels configured for this campus'
-                                                      : 'Select a grade level'
-                                            "
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem
-                                            v-for="grade in availableGradeLevels"
-                                            :key="grade.id"
-                                            :value="String(grade.id)"
-                                        >
-                                            {{ grade.name }}
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <p
-                                    v-if="
-                                        userForm.tenant_id &&
-                                        availableGradeLevels.length === 0
-                                    "
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    No grade levels yet for this campus.
-                                    <Link
-                                        v-if="canManageAcademics"
-                                        :href="
-                                            gradeLevelsIndex({
-                                                query: {
-                                                    tenant_id:
-                                                        userForm.tenant_id,
-                                                },
-                                            })
-                                        "
-                                        class="font-medium text-primary hover:underline"
-                                    >
-                                        Manage Grades &amp; Sections
-                                    </Link>
-                                    <span v-else>
-                                        Ask the campus principal or guidance
-                                        counselor to configure them.
-                                    </span>
-                                </p>
-                                <InputError
-                                    :message="userForm.errors.grade_level_id"
-                                />
-                            </div>
-
-                            <div class="flex min-w-0 flex-col gap-2">
-                                <Label for="user-section">
-                                    Section
-                                    <span class="font-normal text-destructive"
-                                        >(required)</span
-                                    >
-                                </Label>
-                                <Select
-                                    v-model="userForm.section_id"
-                                    :disabled="
-                                        !userForm.grade_level_id ||
-                                        availableSections.length === 0
-                                    "
-                                >
-                                    <SelectTrigger
-                                        id="user-section"
-                                        class="h-10 w-full"
-                                        :aria-invalid="
-                                            Boolean(userForm.errors.section_id)
-                                        "
-                                    >
-                                        <SelectValue
-                                            :placeholder="
-                                                !userForm.grade_level_id
-                                                    ? 'Select a grade level first'
-                                                    : availableSections.length ===
-                                                        0
-                                                      ? 'No sections configured for this grade'
-                                                      : 'Select a section'
-                                            "
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem
-                                            v-for="section in availableSections"
-                                            :key="section.id"
-                                            :value="String(section.id)"
-                                        >
-                                            {{ section.name }}
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <p
-                                    v-if="
-                                        userForm.grade_level_id &&
-                                        availableSections.length === 0
-                                    "
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    No sections yet under this grade level.
-                                    <Link
-                                        v-if="canManageAcademics"
-                                        :href="
-                                            gradeLevelsIndex({
-                                                query: {
-                                                    tenant_id:
-                                                        userForm.tenant_id,
-                                                },
-                                            })
-                                        "
-                                        class="font-medium text-primary hover:underline"
-                                    >
-                                        Add sections
-                                    </Link>
-                                    <span v-else>
-                                        Ask the campus principal or guidance
-                                        counselor to add them.
-                                    </span>
-                                </p>
-                                <InputError
-                                    :message="userForm.errors.section_id"
-                                />
-                            </div>
-                        </template>
-                    </div>
-
-                    <!-- Section 3: Password -->
-                    <div
-                        class="flex flex-col gap-3.5 border-t border-border/70 pt-4"
-                    >
-                        <div class="flex items-center justify-between gap-2">
                             <p
                                 class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
                             >
-                                3. Account Security
+                                1. School Campus
                             </p>
-                            <span
-                                v-if="editingUser"
-                                class="text-xs text-muted-foreground"
-                            >
-                                Leave blank to keep current password
-                            </span>
-                        </div>
 
-                        <div class="flex flex-col gap-3.5">
-                            <div class="flex flex-col gap-2">
-                                <Label for="user-password">
-                                    {{
-                                        editingUser
-                                            ? 'New password'
-                                            : 'Password'
-                                    }}
-                                    <span
-                                        v-if="!editingUser"
-                                        class="font-normal text-destructive"
+                            <div
+                                v-if="selectedRoleRequiresCampus"
+                                class="flex min-w-0 flex-col gap-2"
+                            >
+                                <Label for="user-campus">
+                                    School campus
+                                    <span class="font-normal text-destructive"
                                         >(required)</span
                                     >
                                 </Label>
-                                <PasswordInput
-                                    id="user-password"
-                                    v-model="userForm.password"
-                                    :required="!editingUser"
-                                    autocomplete="new-password"
-                                    class="h-10"
-                                    :placeholder="
-                                        editingUser
-                                            ? 'Enter new password'
-                                            : 'Create password'
-                                    "
-                                    :aria-invalid="
-                                        Boolean(userForm.errors.password)
+                                <CampusSelect
+                                    id="user-campus"
+                                    v-model="userForm.tenant_id"
+                                    :campuses="campuses"
+                                    placeholder="Select School Campus"
+                                    :invalid="
+                                        Boolean(userForm.errors.tenant_id)
                                     "
                                 />
                                 <InputError
-                                    :message="userForm.errors.password"
+                                    :message="userForm.errors.tenant_id"
                                 />
                             </div>
 
-                            <div class="flex flex-col gap-2">
-                                <Label for="user-password-confirmation">
-                                    Confirm password
-                                    <span
-                                        v-if="!editingUser"
-                                        class="font-normal text-destructive"
+                            <div
+                                v-else
+                                class="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/8 px-3.5 py-2.5 text-xs text-primary"
+                            >
+                                <Globe class="size-4 shrink-0" />
+                                <span>
+                                    System Administrators have global access
+                                    across all school campuses.
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Section 2: Account Role -->
+                        <div
+                            class="flex flex-col gap-3.5"
+                            :class="
+                                canSelectCampus
+                                    ? 'border-t border-border/70 pt-4'
+                                    : ''
+                            "
+                        >
+                            <p
+                                class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                            >
+                                {{
+                                    canSelectCampus
+                                        ? '2. Account Role'
+                                        : '1. Account Role'
+                                }}
+                            </p>
+
+                            <div class="flex min-w-0 flex-col gap-2">
+                                <Label for="user-role">
+                                    Account role
+                                    <span class="font-normal text-destructive"
                                         >(required)</span
                                     >
                                 </Label>
-                                <PasswordInput
-                                    id="user-password-confirmation"
-                                    v-model="userForm.password_confirmation"
-                                    :required="
-                                        !editingUser ||
-                                        Boolean(userForm.password)
-                                    "
-                                    autocomplete="new-password"
+                                <Select v-model="userForm.role" required>
+                                    <SelectTrigger
+                                        id="user-role"
+                                        class="h-10 w-full"
+                                        :aria-invalid="
+                                            Boolean(userForm.errors.role)
+                                        "
+                                    >
+                                        <SelectValue
+                                            placeholder="Select Role"
+                                        />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem
+                                            v-for="roleOption in assignableRoles"
+                                            :key="roleOption.value"
+                                            :value="roleOption.value"
+                                        >
+                                            <span
+                                                class="inline-flex items-center gap-2"
+                                            >
+                                                <component
+                                                    :is="
+                                                        roleIcon(
+                                                            roleOption.value,
+                                                        )
+                                                    "
+                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                />
+                                                <span>{{
+                                                    roleOption.label
+                                                }}</span>
+                                            </span>
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <InputError :message="userForm.errors.role" />
+                            </div>
+                        </div>
+
+                        <!-- Section 3: Personal & Academic / Staff Details -->
+                        <div
+                            class="flex flex-col gap-3.5 border-t border-border/70 pt-4"
+                        >
+                            <p
+                                class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                            >
+                                {{
+                                    canSelectCampus
+                                        ? '3. Account Details'
+                                        : '2. Account Details'
+                                }}
+                            </p>
+
+                            <div
+                                v-if="isEmployeeRoleSelected"
+                                class="flex flex-col gap-2"
+                            >
+                                <Label for="user-employee-id">
+                                    Employee ID
+                                    <span class="font-normal text-destructive"
+                                        >(required)</span
+                                    >
+                                </Label>
+                                <Input
+                                    id="user-employee-id"
+                                    v-model="userForm.employee_id"
+                                    required
                                     class="h-10"
-                                    placeholder="Re-enter password"
+                                    placeholder="e.g., EMP-2026-001"
+                                    :aria-invalid="
+                                        Boolean(userForm.errors.employee_id)
+                                    "
+                                />
+                                <InputError
+                                    :message="userForm.errors.employee_id"
+                                />
+                            </div>
+
+                            <div
+                                v-if="isStudentRoleSelected"
+                                class="flex flex-col gap-2"
+                            >
+                                <Label for="user-student-id">
+                                    Student ID
+                                    <span class="font-normal text-destructive"
+                                        >(required)</span
+                                    >
+                                </Label>
+                                <Input
+                                    id="user-student-id"
+                                    v-model="userForm.student_id_number"
+                                    required
+                                    class="h-10"
+                                    placeholder="e.g., 2026-00142"
                                     :aria-invalid="
                                         Boolean(
-                                            userForm.errors
-                                                .password_confirmation,
+                                            userForm.errors.student_id_number,
                                         )
                                     "
                                 />
                                 <InputError
-                                    :message="
-                                        userForm.errors.password_confirmation
-                                    "
+                                    :message="userForm.errors.student_id_number"
                                 />
                             </div>
-                        </div>
-                    </div>
 
+                            <div class="flex flex-col gap-2">
+                                <Label for="user-name">
+                                    Full name
+                                    <span class="font-normal text-destructive"
+                                        >(required)</span
+                                    >
+                                </Label>
+                                <Input
+                                    id="user-name"
+                                    v-model="userForm.name"
+                                    required
+                                    class="h-10"
+                                    placeholder="e.g., Maria Santos"
+                                    :aria-invalid="
+                                        Boolean(userForm.errors.name)
+                                    "
+                                />
+                                <InputError :message="userForm.errors.name" />
+                            </div>
+
+                            <div class="flex flex-col gap-2">
+                                <Label for="user-email">
+                                    School email
+                                    <span class="font-normal text-destructive"
+                                        >(required)</span
+                                    >
+                                </Label>
+                                <Input
+                                    id="user-email"
+                                    v-model="userForm.email"
+                                    type="email"
+                                    required
+                                    class="h-10"
+                                    placeholder="name@school.edu"
+                                    :aria-invalid="
+                                        Boolean(userForm.errors.email)
+                                    "
+                                />
+                                <InputError :message="userForm.errors.email" />
+                            </div>
+
+                            <template v-if="isStudentRoleSelected">
+                                <div class="flex min-w-0 flex-col gap-2">
+                                    <Label for="user-grade-level">
+                                        Grade
+                                        <span
+                                            class="font-normal text-destructive"
+                                            >(required)</span
+                                        >
+                                    </Label>
+                                    <Select
+                                        v-model="userForm.grade_level_id"
+                                        :disabled="
+                                            !userForm.tenant_id ||
+                                            availableGradeLevels.length === 0
+                                        "
+                                    >
+                                        <SelectTrigger
+                                            id="user-grade-level"
+                                            class="h-10 w-full"
+                                            :aria-invalid="
+                                                Boolean(
+                                                    userForm.errors
+                                                        .grade_level_id,
+                                                )
+                                            "
+                                        >
+                                            <SelectValue
+                                                :placeholder="
+                                                    !userForm.tenant_id
+                                                        ? 'Select a school campus first'
+                                                        : availableGradeLevels.length ===
+                                                            0
+                                                          ? 'No grade levels configured for this campus'
+                                                          : 'Select a grade level'
+                                                "
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem
+                                                v-for="grade in availableGradeLevels"
+                                                :key="grade.id"
+                                                :value="String(grade.id)"
+                                            >
+                                                {{ grade.name }}
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p
+                                        v-if="
+                                            userForm.tenant_id &&
+                                            availableGradeLevels.length === 0
+                                        "
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        No grade levels yet for this campus.
+                                        <Link
+                                            v-if="canManageAcademics"
+                                            :href="
+                                                gradeLevelsIndex({
+                                                    query: {
+                                                        tenant_id:
+                                                            userForm.tenant_id,
+                                                    },
+                                                })
+                                            "
+                                            class="font-medium text-primary hover:underline"
+                                        >
+                                            Manage Grades &amp; Sections
+                                        </Link>
+                                        <span v-else>
+                                            Ask the campus principal or guidance
+                                            counselor to configure them.
+                                        </span>
+                                    </p>
+                                    <InputError
+                                        :message="
+                                            userForm.errors.grade_level_id
+                                        "
+                                    />
+                                </div>
+
+                                <div class="flex min-w-0 flex-col gap-2">
+                                    <Label for="user-section">
+                                        Section
+                                        <span
+                                            class="font-normal text-destructive"
+                                            >(required)</span
+                                        >
+                                    </Label>
+                                    <Select
+                                        v-model="userForm.section_id"
+                                        :disabled="
+                                            !userForm.grade_level_id ||
+                                            availableSections.length === 0
+                                        "
+                                    >
+                                        <SelectTrigger
+                                            id="user-section"
+                                            class="h-10 w-full"
+                                            :aria-invalid="
+                                                Boolean(
+                                                    userForm.errors.section_id,
+                                                )
+                                            "
+                                        >
+                                            <SelectValue
+                                                :placeholder="
+                                                    !userForm.grade_level_id
+                                                        ? 'Select a grade level first'
+                                                        : availableSections.length ===
+                                                            0
+                                                          ? 'No sections configured for this grade'
+                                                          : 'Select a section'
+                                                "
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem
+                                                v-for="section in availableSections"
+                                                :key="section.id"
+                                                :value="String(section.id)"
+                                            >
+                                                {{ section.name }}
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p
+                                        v-if="
+                                            userForm.grade_level_id &&
+                                            availableSections.length === 0
+                                        "
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        No sections yet under this grade level.
+                                        <Link
+                                            v-if="canManageAcademics"
+                                            :href="
+                                                gradeLevelsIndex({
+                                                    query: {
+                                                        tenant_id:
+                                                            userForm.tenant_id,
+                                                    },
+                                                })
+                                            "
+                                            class="font-medium text-primary hover:underline"
+                                        >
+                                            Add sections
+                                        </Link>
+                                        <span v-else>
+                                            Ask the campus principal or guidance
+                                            counselor to add them.
+                                        </span>
+                                    </p>
+                                    <InputError
+                                        :message="userForm.errors.section_id"
+                                    />
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Section 4: Password (Create Only) -->
+                        <div
+                            v-if="!editingUser"
+                            class="flex flex-col gap-3.5 border-t border-border/70 pt-4"
+                        >
+                            <p
+                                class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                            >
+                                {{
+                                    canSelectCampus
+                                        ? '4. Account Security'
+                                        : '3. Account Security'
+                                }}
+                            </p>
+
+                            <div class="flex flex-col gap-3.5">
+                                <div class="flex flex-col gap-2">
+                                    <Label for="user-password">
+                                        Password
+                                        <span
+                                            class="font-normal text-destructive"
+                                            >(required)</span
+                                        >
+                                    </Label>
+                                    <PasswordInput
+                                        id="user-password"
+                                        v-model="userForm.password"
+                                        required
+                                        autocomplete="new-password"
+                                        class="h-10"
+                                        placeholder="Create password"
+                                        :aria-invalid="
+                                            Boolean(userForm.errors.password)
+                                        "
+                                    />
+                                    <InputError
+                                        :message="userForm.errors.password"
+                                    />
+                                </div>
+
+                                <div class="flex flex-col gap-2">
+                                    <Label for="user-password-confirmation">
+                                        Confirm password
+                                        <span
+                                            class="font-normal text-destructive"
+                                            >(required)</span
+                                        >
+                                    </Label>
+                                    <PasswordInput
+                                        id="user-password-confirmation"
+                                        v-model="userForm.password_confirmation"
+                                        required
+                                        autocomplete="new-password"
+                                        class="h-10"
+                                        placeholder="Re-enter password"
+                                        :aria-invalid="
+                                            Boolean(
+                                                userForm.errors
+                                                    .password_confirmation,
+                                            )
+                                        "
+                                    />
+                                    <InputError
+                                        :message="
+                                            userForm.errors
+                                                .password_confirmation
+                                        "
+                                    />
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <SheetFooter
@@ -1367,6 +1749,91 @@ function confirmDelete(): void {
                 </form>
             </SheetContent>
         </Sheet>
+
+        <!-- Reset Password Dialog -->
+        <Dialog v-model:open="isResetPasswordDialogOpen">
+            <DialogContent class="sm:max-w-md" @open-auto-focus.prevent>
+                <DialogHeader>
+                    <DialogTitle>Reset Password</DialogTitle>
+                    <DialogDescription>
+                        Set a new password for
+                        <span class="font-semibold text-foreground">
+                            {{ resettingPasswordUser?.name }}
+                        </span>
+                        ({{ resettingPasswordUser?.email }}).
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form
+                    class="flex flex-col gap-4 py-2"
+                    @submit.prevent="submitResetPassword"
+                >
+                    <div class="flex flex-col gap-2">
+                        <Label for="reset-user-password">
+                            New password
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <PasswordInput
+                            id="reset-user-password"
+                            v-model="resetPasswordForm.password"
+                            required
+                            autocomplete="new-password"
+                            class="h-10"
+                            placeholder="Enter new password"
+                            :aria-invalid="
+                                Boolean(resetPasswordForm.errors.password)
+                            "
+                        />
+                        <InputError
+                            :message="resetPasswordForm.errors.password"
+                        />
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <Label for="reset-user-password-confirmation">
+                            Confirm new password
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <PasswordInput
+                            id="reset-user-password-confirmation"
+                            v-model="resetPasswordForm.password_confirmation"
+                            required
+                            autocomplete="new-password"
+                            class="h-10"
+                            placeholder="Re-enter new password"
+                            :aria-invalid="
+                                Boolean(
+                                    resetPasswordForm.errors
+                                        .password_confirmation,
+                                )
+                            "
+                        />
+                        <InputError
+                            :message="
+                                resetPasswordForm.errors.password_confirmation
+                            "
+                        />
+                    </div>
+
+                    <DialogFooter class="gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="isResetPasswordDialogOpen = false"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            :disabled="resetPasswordForm.processing"
+                        >
+                            <Spinner v-if="resetPasswordForm.processing" />
+                            Reset password
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
 
         <!-- Delete Confirmation Dialog -->
         <Dialog v-model:open="isDeleteDialogOpen">

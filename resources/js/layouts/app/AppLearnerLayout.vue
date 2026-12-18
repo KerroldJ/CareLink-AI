@@ -4,19 +4,17 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     BookHeart,
     CalendarCheck2,
-    CalendarClock,
     ChevronDown,
     FileUser,
     HeartHandshake,
-    Layers,
     LayoutGrid,
     Share2,
     Ticket,
-    Users,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
+import ImpersonationBanner from '@/components/ImpersonationBanner.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -32,13 +30,10 @@ import { useInitials } from '@/composables/useInitials';
 import { dashboard } from '@/routes';
 import { index as appointmentsIndex } from '@/routes/appointments';
 import { index as excusePassesIndex } from '@/routes/excuse-passes';
-import { index as gradeLevelsIndex } from '@/routes/grade-levels';
 import { index as learnerRecordsIndex } from '@/routes/learner-records';
 import { index as referralsIndex } from '@/routes/referrals';
 import { index as resourcesIndex } from '@/routes/resources';
-import { index as schedulesIndex } from '@/routes/schedules';
 import { checkIn as screeningsCheckIn } from '@/routes/screenings';
-import { index as usersIndex } from '@/routes/users';
 import type { BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -66,13 +61,8 @@ const permissions = computed<string[]>(
 
 const isStudent = computed(() => roles.value.includes('student'));
 const isAdviser = computed(() => roles.value.includes('adviser'));
-const isRegistrar = computed(() => roles.value.includes('registrar'));
 
 const navAriaLabel = computed(() => {
-    if (isRegistrar.value) {
-        return 'School registrar navigation';
-    }
-
     if (isAdviser.value) {
         return 'Class adviser navigation';
     }
@@ -89,8 +79,8 @@ function isActiveItem(item: FloatingNavItem): boolean {
         : isCurrentOrParentUrl(item.href);
 }
 
-const showAvatar = computed(
-    () => Boolean(user.value?.avatar && user.value.avatar !== ''),
+const showAvatar = computed(() =>
+    Boolean(user.value?.avatar && user.value.avatar !== ''),
 );
 
 const navItems = computed<FloatingNavItem[]>(() => {
@@ -103,24 +93,6 @@ const navItems = computed<FloatingNavItem[]>(() => {
             exact: true,
         },
     ];
-
-    if (isRegistrar.value && permissions.value.includes('academics.view')) {
-        items.push({
-            title: 'Grades & Sections',
-            shortTitle: 'Grades',
-            href: gradeLevelsIndex(),
-            icon: Layers,
-        });
-    }
-
-    if (isRegistrar.value && permissions.value.includes('schedules.manage')) {
-        items.push({
-            title: 'Timetables',
-            shortTitle: 'Schedules',
-            href: schedulesIndex(),
-            icon: CalendarClock,
-        });
-    }
 
     if (isStudent.value && permissions.value.includes('screenings.take')) {
         items.push({
@@ -162,10 +134,7 @@ const navItems = computed<FloatingNavItem[]>(() => {
         });
     }
 
-    if (
-        (isAdviser.value || isRegistrar.value) &&
-        permissions.value.includes('records.view')
-    ) {
+    if (isAdviser.value && permissions.value.includes('records.view')) {
         items.push({
             title: 'Learner Records',
             shortTitle: 'Learners',
@@ -183,15 +152,6 @@ const navItems = computed<FloatingNavItem[]>(() => {
         });
     }
 
-    if (isRegistrar.value && permissions.value.includes('users.view')) {
-        items.push({
-            title: 'Users',
-            shortTitle: 'Users',
-            href: usersIndex(),
-            icon: Users,
-        });
-    }
-
     return items;
 });
 </script>
@@ -203,7 +163,7 @@ const navItems = computed<FloatingNavItem[]>(() => {
             class="pointer-events-none sticky top-0 z-40 mx-auto w-full max-w-7xl px-3 pt-3 sm:px-6 sm:pt-4"
         >
             <header
-                class="pointer-events-auto flex flex-col gap-2 rounded-2xl border border-primary/25 bg-gradient-to-b from-sky-50/95 via-white/95 to-teal-50/95 px-3 py-2.5 shadow-[0_12px_36px_-8px_rgba(14,116,144,0.22),0_4px_12px_-2px_rgba(15,23,42,0.07)] ring-1 ring-primary/15 backdrop-blur-xl dark:border-primary/30 dark:bg-slate-900/95 dark:bg-none dark:shadow-[0_14px_36px_-8px_rgba(0,0,0,0.6)] dark:ring-primary/20 xl:flex-row xl:items-center xl:justify-between xl:gap-4 xl:rounded-full xl:px-4 xl:py-2"
+                class="pointer-events-auto flex flex-col gap-2 rounded-2xl border border-primary/25 bg-gradient-to-b from-sky-50/95 via-white/95 to-teal-50/95 px-3 py-2.5 shadow-[0_12px_36px_-8px_rgba(14,116,144,0.22),0_4px_12px_-2px_rgba(15,23,42,0.07)] ring-1 ring-primary/15 backdrop-blur-xl xl:flex-row xl:items-center xl:justify-between xl:gap-4 xl:rounded-full xl:px-4 xl:py-2 dark:border-primary/30 dark:bg-slate-900/95 dark:bg-none dark:shadow-[0_14px_36px_-8px_rgba(0,0,0,0.6)] dark:ring-primary/20"
             >
                 <!-- Top Row (Logo + Right Controls; Desktop Left) -->
                 <div
@@ -277,7 +237,7 @@ const navItems = computed<FloatingNavItem[]>(() => {
                         class="group flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-3.5"
                         :class="
                             isActiveItem(item)
-                                ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30 ring-1 ring-primary/20'
+                                ? 'bg-primary text-primary-foreground shadow-sm ring-1 shadow-primary/30 ring-primary/20'
                                 : 'text-slate-600 hover:bg-primary/10 hover:text-primary dark:text-slate-300 dark:hover:bg-primary/20 dark:hover:text-white'
                         "
                     >
@@ -294,6 +254,8 @@ const navItems = computed<FloatingNavItem[]>(() => {
                     </Link>
                 </nav>
             </header>
+
+            <ImpersonationBanner variant="floating" />
         </div>
 
         <main

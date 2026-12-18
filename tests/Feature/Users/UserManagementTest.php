@@ -1,11 +1,14 @@
 <?php
 
+use App\Enums\AuditAction;
 use App\Enums\UserRole;
+use App\Models\AuditLog;
 use App\Models\GradeLevel;
 use App\Models\Section;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -376,3 +379,162 @@ test('counselors, advisers, and students cannot access user management', functio
     'adviser' => UserRole::Adviser->value,
     'student' => UserRole::Student->value,
 ]);
+
+test('creating, updating, and deleting a user records audit log entries', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(UserRole::Admin->value);
+
+    $campus = Tenant::factory()->create(['name' => 'Osias High School']);
+
+    $this->actingAs($admin)
+        ->from(route('users.index'))
+        ->post(route('users.store'), [
+            'name' => 'New Principal',
+            'email' => 'new.principal@osias.edu',
+            'role' => UserRole::Principal->value,
+            'tenant_id' => $campus->id,
+            'employee_id' => 'EMP-OSIAS-001',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $createdUser = User::query()->where('email', 'new.principal@osias.edu')->firstOrFail();
+
+    $createLog = AuditLog::query()
+        ->where('action', AuditAction::Created->value)
+        ->where('auditable_id', (string) $createdUser->id)
+        ->first();
+
+    expect($createLog)->not->toBeNull();
+    expect($createLog->user_id)->toBe($admin->id);
+    expect($createLog->tenant_id)->toBe($campus->id);
+    expect($createLog->description)->toContain('New Principal');
+
+    $this->actingAs($admin)
+        ->from(route('users.index'))
+        ->put(route('users.update', $createdUser), [
+            'name' => 'Updated Principal',
+            'email' => 'new.principal@osias.edu',
+            'role' => UserRole::Principal->value,
+            'tenant_id' => $campus->id,
+            'employee_id' => 'EMP-OSIAS-001',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $updateLog = AuditLog::query()
+        ->where('action', AuditAction::Updated->value)
+        ->where('auditable_id', (string) $createdUser->id)
+        ->first();
+
+    expect($updateLog)->not->toBeNull();
+    expect($updateLog->description)->toContain('Updated Principal');
+
+    $this->actingAs($admin)
+        ->from(route('users.index'))
+        ->delete(route('users.destroy', $createdUser))
+        ->assertSessionHasNoErrors();
+
+    $deleteLog = AuditLog::query()
+        ->where('action', AuditAction::Deleted->value)
+        ->where('auditable_id', (string) $createdUser->id)
+        ->first();
+
+    expect($deleteLog)->not->toBeNull();
+    expect($deleteLog->description)->toContain('Updated Principal');
+});
+
+test('duplicate employee id within the same campus is rejected on create and update', function () {
+    $campus = Tenant::factory()->create();
+
+    $principal = User::factory()->forTenant($campus)->create([
+        'employee_id' => '1234567',
+    ]);
+    $principal->assignRole(UserRole::Principal->value);
+
+    $existingRegistrar = User::factory()->forTenant($campus)->create([
+        'employee_id' => '7654321',
+    ]);
+    $existingRegistrar->assignRole(UserRole::Registrar->value);
+
+    // Creating a user with a duplicate employee ID in the same campus fails
+    $this->actingAs($principal)
+        ->from(route('users.index'))
+        ->post(route('users.store'), [
+            'name' => 'Duplicate Staff',
+            'email' => 'dup.staff@campus.edu',
+            'role' => UserRole::Registrar->value,
+            'tenant_id' => $campus->id,
+            'employee_id' => '1234567',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])
+        ->assertSessionHasErrors('employee_id');
+
+    // Updating another user to a duplicate employee ID in the same campus fails
+    $this->actingAs($principal)
+        ->from(route('users.index'))
+        ->put(route('users.update', $existingRegistrar), [
+            'name' => $existingRegistrar->name,
+            'email' => $existingRegistrar->email,
+            'role' => UserRole::Registrar->value,
+            'tenant_id' => $campus->id,
+            'employee_id' => '1234567',
+        ])
+        ->assertSessionHasErrors('employee_id');
+
+    // Updating a user while keeping their own employee ID succeeds
+    $this->actingAs($principal)
+        ->from(route('users.index'))
+        ->put(route('users.update', $existingRegistrar), [
+            'name' => 'Marie Jose Updated',
+            'email' => $existingRegistrar->email,
+            'role' => UserRole::Registrar->value,
+            'tenant_id' => $campus->id,
+            'employee_id' => '7654321',
+        ])
+        ->assertSessionHasNoErrors();
+});
+
+test('authorized manager can reset a managed user password and it is audited', function () {
+    $campusA = Tenant::factory()->create();
+    $campusB = Tenant::factory()->create();
+
+    $principalA = User::factory()->forTenant($campusA)->create();
+    $principalA->assignRole(UserRole::Principal->value);
+
+    $registrarA = User::factory()->forTenant($campusA)->create();
+    $registrarA->assignRole(UserRole::Registrar->value);
+
+    $registrarB = User::factory()->forTenant($campusB)->create();
+    $registrarB->assignRole(UserRole::Registrar->value);
+
+    // Cross-campus reset is blocked
+    $this->actingAs($principalA)
+        ->put(route('users.reset-password', $registrarB), [
+            'password' => 'NewPassword123!',
+            'password_confirmation' => 'NewPassword123!',
+        ])
+        ->assertNotFound();
+
+    // Same-campus reset succeeds and records an audit log entry
+    $this->actingAs($principalA)
+        ->from(route('users.index'))
+        ->put(route('users.reset-password', $registrarA), [
+            'password' => 'NewPassword123!',
+            'password_confirmation' => 'NewPassword123!',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $registrarA->refresh();
+    expect(Hash::check('NewPassword123!', $registrarA->password))->toBeTrue();
+
+    $auditLog = AuditLog::query()
+        ->where('action', AuditAction::Updated->value)
+        ->where('auditable_id', (string) $registrarA->id)
+        ->where('description', 'like', 'Reset password%')
+        ->first();
+
+    expect($auditLog)->not->toBeNull();
+    expect($auditLog->user_id)->toBe($principalA->id);
+});
